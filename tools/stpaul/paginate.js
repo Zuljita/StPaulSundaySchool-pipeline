@@ -3,7 +3,14 @@
  * The output is static HTML, consumed by the independent fit and PDF checks.
  */
 function paginate(doc) {
-  const originals = [...doc.querySelectorAll('body > .page')];
+  // A sheet that is one picture has no text to flow and no footer. It keeps
+  // its place, and a wide picture turns so it fills the paper.
+  const plates = [...doc.querySelectorAll('body > .plate-page')];
+  for (const page of plates) {
+    const img = page.querySelector('img');
+    page.classList.toggle('turned', img.naturalWidth > img.naturalHeight);
+  }
+  let originals = [...doc.querySelectorAll('body > .page:not(.plate-page)')];
   const running = doc.querySelector('#continuation-header')?.content.firstElementChild;
   if (!originals.length || !running) throw Error('Missing pages or continuation header. Rebuild the sheets.');
   const footer = originals.at(-1).querySelector('footer.sheet');
@@ -15,7 +22,9 @@ function paginate(doc) {
   const images = pages => pages.flatMap(bodies).flatMap(el =>
     [...el.querySelectorAll('img')].map(img => img.getAttribute('src'))).join('\n');
   const before = signature(originals), beforeImages = images(originals);
-  const result = [];
+  let result = [];
+  // The last sheet of a part that ran over, for the next part to finish.
+  let carried = null;
 
   // A lesson step, verse panel, passage, picture, or writing area travels whole.
   // Ordinary sections can break between paragraphs and list items. A block too
@@ -41,22 +50,37 @@ function paginate(doc) {
         foot.getBoundingClientRect().top + 0.5);
   }
 
+  function layOut() {
+  result = [];
+  carried = null;
   for (const original of originals) {
     const chunks = bodies(original).flatMap(el => leaves(el));
     const groups = [];
+    // A line that leads into something stays with it: "What you need." with
+    // its list, and a question set in bold with its answer.
+    const leads = i => {
+      const el = chunks[i].el, next = chunks[i + 1]?.el;
+      if (!next || !el.matches('p')) return false;
+      if (next.matches('li')) return true;
+      return next.matches('p') && el.children.length === 1 &&
+        el.firstElementChild.matches('strong') &&
+        el.firstElementChild.textContent === el.textContent;
+    };
     // Keep a heading with the next printable block, including nested headings.
     for (let i = 0; i < chunks.length; i++) {
       const group = [chunks[i]];
-      while (group.at(-1).el.matches('h1, h2, h3') && i + 1 < chunks.length) {
+      while (i + 1 < chunks.length &&
+             (group.at(-1).el.matches('h1, h2, h3') || leads(i))) {
         group.push(chunks[++i]);
       }
       groups.push(group);
     }
     const sourceInner = original.querySelector('.inner');
-    let first = true;
-    let page;
+    let first = !carried;
+    let page = carried?.page ?? null;
+    const shape = carried?.shape ?? original;
     function assemble(accepted, final = false) {
-      const next = original.cloneNode(false);
+      const next = shape.cloneNode(false);
       for (const mark of original.querySelectorAll(':scope > .draft-mark')) next.append(mark.cloneNode(true));
       const inner = sourceInner.cloneNode(false);
       next.append(inner);
@@ -90,6 +114,18 @@ function paginate(doc) {
         if (existing) existing.replaceWith(el.cloneNode(true));
         else parent.append(el.cloneNode(true));
       }
+      // A column with nothing left in it gives its width to the other.
+      const empty = el => !el.children.length && !el.textContent.trim();
+      if (!first) {
+        for (const frame of inner.querySelectorAll('.frame:not(.one)')) {
+          const rail = frame.querySelector(':scope > .rail');
+          if (rail && empty(rail)) { rail.remove(); frame.classList.add('one'); }
+        }
+        for (const band of inner.querySelectorAll('.bands.two')) {
+          const spare = [...band.children].filter(empty);
+          if (spare.length === 1) { spare[0].remove(); band.classList.remove('two'); }
+        }
+      }
       const foot = footer.cloneNode(true);
       if (!final) foot.querySelectorAll('.credit').forEach(el => el.remove());
       inner.append(foot);
@@ -98,7 +134,9 @@ function paginate(doc) {
       page = next;
     }
 
-    let accepted = [];
+    let accepted = carried?.accepted ?? [];
+    let ran = Boolean(carried);
+    carried = null;
     for (const group of groups) {
       const final = original === originals.at(-1) && group === groups.at(-1);
       assemble([...accepted, group], final);
@@ -107,6 +145,7 @@ function paginate(doc) {
         assemble(accepted);
         result.push(page);
         first = false;
+        ran = true;
         page = null;
         accepted = [];
         assemble([group], final);
@@ -119,8 +158,36 @@ function paginate(doc) {
       accepted.push(group);
     }
     if (!page) assemble([], original === originals.at(-1));
+    // Each part opens its own sheet, as the design has it, until one runs
+    // over. Then the next part goes on from where it stopped, rather than
+    // leaving most of a sheet blank.
+    if (ran && !first && original !== originals.at(-1)) {
+      carried = {page, accepted, shape: original.cloneNode(true)};
+      original.remove();
+      continue;
+    }
     result.push(page);
     original.remove();
+  }
+  }
+
+  // Same type, closer set, when that saves a sheet of paper.
+  const source = originals.map(p => p.cloneNode(true));
+  layOut();
+  if (result.length > source.length) {
+    const swap = pages => {
+      const anchor = doc.createComment('');
+      result[0].before(anchor);
+      result.forEach(p => p.remove());
+      anchor.before(...pages);
+      anchor.remove();
+    };
+    const loose = result;
+    originals = source.map(p => p.cloneNode(true));
+    originals.forEach(p => p.classList.add('tight'));
+    swap(originals);
+    layOut();
+    if (result.length >= loose.length) { swap(loose); result = loose; }
   }
   if (signature(result) !== before || images(result) !== beforeImages) {
     throw Error('Pagination changed content. Refusing to write the sheet.');
@@ -134,5 +201,5 @@ function paginate(doc) {
   // HTML parsing places trailing document whitespace in the body. Canonicalise
   // that furniture so repeated layout passes do not add a newline each time.
   [...doc.body.childNodes].filter(n => n.nodeType === 3 && !n.textContent.trim()).forEach(n => n.remove());
-  return {pages: result.length, html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML + '\n'};
+  return {pages: result.length + plates.length, html: '<!DOCTYPE html>\n' + doc.documentElement.outerHTML + '\n'};
 }

@@ -39,7 +39,7 @@ from stpaul.approval import verify
 from stpaul.hashing import ALGORITHM, content_hash
 from stpaul.model import (CONTENT_DIR, DATA_ROOT, DIST_DIR, REPO_ROOT, all_sundays,
                           load_lesson, load_rules)
-from stpaul.render import appexport, handoff, package, sheet, site
+from stpaul.render import appexport, fidelity, handoff, package, sheet, site
 from stpaul.rules import check_lesson, summarize
 
 
@@ -105,6 +105,15 @@ def build_one(slug: str, *, draft: bool, skip_pdf: bool = False,
         written.append(sheet.render(lesson, piece, digest,
                                     handouts / sheet.filename(piece, draft=draft),
                                     draft=draft))
+
+    # Before anything is archived or published: the words on every sheet
+    # and page are the approved words, all of them and no others.
+    problems = fidelity.check(lesson, out_dir, draft=draft)
+    if problems:
+        shutil.rmtree(out_dir)
+        return False, "\n         ".join(
+            [f"CHANGED  {slug}", "The layout does not carry the approved words. "
+             "Nothing was kept."] + problems)
 
     # Last, because it archives what the renderers above just wrote.
     zip_path = package.write(out_dir, slug, draft=draft,

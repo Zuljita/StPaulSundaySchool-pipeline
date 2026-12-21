@@ -73,8 +73,10 @@ So:
   the pastor, and it does not go in an email for the pastor to pass on.
 - **Tools that belong to a workflow refuse to run anywhere else.**
   `fetch_scripture.py`, `make_review.py`, `publish_site.py`, `publish_r2.py`,
-`paginate.py`, `fit_check.py`, `print_pdf.py` and `approve.py` stop and say what does
-  their job. `--local` exists so
+  `paginate.py`, `fit_check.py` and `print_pdf.py` stop and say what does
+  their job. `approve.py` does too, unless it is given `--words`, a pastor's
+  own words of approval from the session. Never supply words the pastor did
+  not say. `--local` exists so
   the maintainer can work on those tools. Do not pass it to get something
   done, and do not tell anyone else to.
 
@@ -89,7 +91,8 @@ was needed: on a runner the network is open and the key is a secret.
 **Yes:**
 - Fix a bug in `tools/`, with a test.
 - Add a renderer, keeping it deterministic.
-- Improve the review app or the service.
+- Improve the review app or the service. It is optional: approval is given
+  in a Claude session.
 
 **Design decisions are not yours either.** Core Standards §5 puts the
 palette, the type scale, the page geometry and the component anatomy in

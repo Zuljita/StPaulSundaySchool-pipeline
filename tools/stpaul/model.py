@@ -109,6 +109,19 @@ class Piece:
         """Everything a reader would see, front matter excluded."""
         return FRONT_MATTER.sub("", self.raw).strip()
 
+    @property
+    def preamble(self) -> str:
+        """What stands between the title and the first section."""
+        out, titled = [], False
+        for line in self.body.splitlines():
+            if line.startswith("## "):
+                break
+            if line.startswith("# ") and not titled:
+                titled = True
+                continue
+            out.append(line)
+        return "\n".join(out).strip()
+
     def section(self, name: str) -> Section | None:
         want = _normalize_heading(name)
         for s in self.sections:

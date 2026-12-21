@@ -60,7 +60,7 @@ class Pagination(unittest.TestCase):
         rows = paginate.prepare(self.root)
         self.assertGreater(rows[0]['pages'], 1)
         output = path.read_text(encoding='utf-8')
-        pages = output.split('<section class="page"')[1:]
+        pages = output.split('<section class="page')[1:]
         for step in steps:
             self.assertEqual(output.count(step), 1)
             self.assertEqual(sum(step in page for page in pages), 1)
@@ -83,7 +83,7 @@ class Pagination(unittest.TestCase):
                           '<div class="stack">' + paragraphs + '</div></div>')
         paginate.prepare(self.root)
         output = path.read_text(encoding='utf-8')
-        pages = output.split('<section class="page"')[1:]
+        pages = output.split('<section class="page')[1:]
         for i in range(16):
             self.assertEqual(output.count(f'Heading-{i}</h2>'), 1)
             self.assertEqual(output.count(f'Paragraph-{i} '), 1)

@@ -24,7 +24,8 @@ PROBE = """<!DOCTYPE html><html><meta charset="utf-8"><body><script>
 %s
 (async () => {
   const results = [];
-  for (const name of %s) {
+  for (const name of %s) for (let attempt = 1; ; attempt++) {
+    let again = false;
     const frame = document.createElement('iframe');
     frame.style.cssText = 'width:816px;height:1056px;border:0;position:absolute;left:-9999px';
     try {
@@ -41,10 +42,15 @@ PROBE = """<!DOCTYPE html><html><meta charset="utf-8"><body><script>
         if (!img.naturalWidth) throw Error('An image failed to load.');
       }
       const faces = [...doc.fonts];
-      if (!faces.length || faces.some(f => f.status === 'error')) throw Error('Sheet fonts failed to load.');
+      if (!faces.length || faces.some(f => f.status === 'error')) {
+        // A busy machine can drop one request. Missing faces fail every time.
+        again = attempt < 3;
+        throw Error('Sheet fonts failed to load.');
+      }
       results.push({name, ...paginate(doc)});
-    } catch (error) { results.push({name, error: String(error)}); }
+    } catch (error) { if (!again) results.push({name, error: String(error)}); }
     finally { frame.remove(); }
+    if (!again) break;
   }
   const output = document.createElement('pre');
   output.id = 'pagination-result'; output.textContent = JSON.stringify(results);

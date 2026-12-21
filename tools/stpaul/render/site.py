@@ -44,8 +44,8 @@ from pathlib import Path
 
 from ..model import Lesson, Piece
 from .appexport import LEVEL_HEADINGS, LEVEL_ORDER
-from .blocks import blocks
-from .handoff import LEVEL_LABELS, PIECE_LABELS, piece_heading
+from .blocks import blocks, lines, table_rows
+from .handoff import LEVEL_LABELS, PIECE_LABELS, intro, piece_heading
 
 # Inline emphasis, matched the same way sheet.py matches it.
 INLINE = re.compile(r"(\*\*.+?\*\*|\*.+?\*)")
@@ -485,20 +485,15 @@ def _inline(text: str) -> str:
 
 
 def _paragraph(text: str) -> str:
-    """One block's text, with soft wraps joined into flowing prose.
+    """One block's text, on the lines `blocks.lines` reads in it.
 
-    A newline inside a paragraph of Markdown is a soft wrap, not a line
-    break, and both print renderers already treat it that way: reportlab
-    collapses it inside a Paragraph, and a newline inside a Word run is
-    not a break either. Emitting <br> here instead would have laid the
-    same approved paragraph out one way on paper and another way on a
-    phone, which is the drift this renderer exists to make impossible.
+    The printed sheet asks the same function, so a stanza breaks in the
+    same places on paper and on a phone, and wrapped prose flows on both.
 
     Joined before emphasis is applied, so a **span** that happens to
     straddle a wrap still renders as one.
     """
-    joined = " ".join(line.strip() for line in (text or "").splitlines() if line.strip())
-    return _inline(joined)
+    return "<br>".join(_inline(line) for line in lines(text))
 
 
 def _render_body(body: str) -> list[str]:
@@ -517,6 +512,8 @@ def _render_body(body: str) -> list[str]:
             open_quote = False
 
     for kind, text in blocks(body):
+        if kind == "write":
+            continue                      # nobody writes on a screen
         if kind == "rule":
             continue                      # §6: no horizontal rules, ever.
         if kind == "bullet":
@@ -538,6 +535,14 @@ def _render_body(body: str) -> list[str]:
         close()
         if kind == "subhead":
             out.append(f'<h3 class="subhead">{_inline(text)}</h3>')
+        elif kind == "table":
+            head, rows = table_rows(text)
+            out.append("<table>")
+            if head:
+                out.append("<tr>" + "".join(f"<th>{_inline(c)}</th>" for c in head) + "</tr>")
+            out += ["<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>"
+                    for r in rows]
+            out.append("</table>")
         else:
             out.append(f"<p>{_paragraph(text)}</p>")
 
@@ -626,8 +631,11 @@ def _colophon(lesson: Lesson, source_hash: str) -> list[str]:
     out = ["<footer>"]
 
     for key in ("copyright", "attribution"):
-        if m.get(key):
-            out.append(f"<p>{_inline(str(m[key]))}</p>")
+        value = m.get(key)
+        if isinstance(value, dict):       # one notice per audience; the full one here
+            value = value.get("teacher_guide_notice")
+        if value:
+            out.append(f"<p>{_inline(str(value))}</p>")
 
     credit = _art_credit(m.get("art"))
     if credit:
@@ -731,11 +739,14 @@ def render_piece(lesson: Lesson, piece: Piece, source_hash: str,
         f"<span>{_esc(_date_display(lesson))}</span>",
         "</p>",
         "</div>",
-        f'<a class="backlink" href="/{_esc(lesson.slug)}/">All twelve pieces for this Sunday</a>',
+        f'<a class="backlink" href="/{_esc(lesson.slug)}/">All the pieces for this Sunday</a>',
     ]
 
     if m.get("theme") and m.get("theme_line_active", True):
         body.append(f'<p class="theme">{_inline(str(m["theme"]))}</p>')
+
+    for text in intro(lesson, piece):
+        body.append(f"<p>{_paragraph(text)}</p>")
 
     for section in piece.sections:
         body.append(f'<h2 class="section">{_esc(section.heading)}</h2>')
@@ -793,7 +804,7 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
                 ]
         body.append("</div>")
 
-    body.append('<h2 class="section">The Twelve Pieces</h2>')
+    body.append('<h2 class="section">The Pieces</h2>')
 
     # The whole week in one file, for a teacher who does not want
     # twenty-four downloads. Named to match what package.write() built.
@@ -801,7 +812,7 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
     body.append(
         f'<p class="package"><a href="{HANDOUT_ROOT}/{_esc(lesson.slug)}/'
         f'{_esc(zip_name)}">Download the whole week</a> '
-        f'<span class="note">every handout, PDF and Word, in one archive</span></p>')
+        f'<span class="note">every handout, in one archive</span></p>')
 
     body.append(f'<div class="levels" id="{PIECES_ID}">')
     for key, heading, pieces in groups:
