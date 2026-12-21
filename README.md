@@ -47,14 +47,15 @@ content/<sunday>/          source of truth, in the data repo
      |
      |  fetch-scripture        Scripture from the publisher, on a runner
      |  tools/lint.py          rules as data, not as prose
-     |  review/ + services/    a pastor reads and approves
+     |  a Claude session       a pastor reads the review document and approves
      |  SHA-256 content hash   bound to the exact bytes reviewed
      v
 ===== FREEZE LINE =====    approvals/<sunday>.approval.json
      |
      |  tools/build.py         deterministic. no model runs below here.
      v
-dist/<sunday>/   handoff .md · 12 .docx · 12 .pdf · web site · .zip · app export
+     |  render/fidelity.py     every sheet's words = the approved words
+dist/<sunday>/   handoff .md · printed sheets · .pdf · web site · .zip · app export
      |           every output stamped with the same source_sha256
      |
      |  tools/publish_site.py  re-checks the hash and the approval
@@ -65,19 +66,35 @@ r2://stpaul-sundayschool     the public site, served by services/site
 
 All of it runs unattended. `.github/workflows/publish.yml` refreshes what
 a reviewer can see, builds what a pastor has approved, and publishes it,
-on a schedule and again within a minute of an approval being recorded. In
+every hour, and at once when it is started or told of an approval. In
 the data repository, `fetch-scripture.yml` fills each Sunday's Scripture
 from Crossway's ESV API whenever a `lesson.yml` is pushed. Nothing in the
 chain waits for a person to run a command, and the tools that do these
 jobs refuse to run anywhere but a runner.
 
 **The gate.** An approval is a statement about *specific bytes*, recorded
-against a verified Google identity from the roster. Change one comma and
+against a named pastor on the roster. Change one comma and
 the recomputed hash no longer matches, every review attached to the old
 text stops counting, and `build.py` refuses. Nobody has to remember to
 re-check.
 
-**Identity.** The approval service verifies a Google ID token against
+**Approval happens where the reading happens.** A pastor reads the review
+document in a Claude session and says, naming the Sunday, that it is
+approved. `approve.py --words ... --shown ...` records those words, the
+date and the hash of the text that was shown. It refuses words that do not
+plainly approve that Sunday, text that changed after it was shown, anyone
+who is not a pastor on the roster, and any outstanding lint error. What it
+cannot do is prove who was at the keyboard. That rests on whose session it
+was and on the GitHub account that committed the record, which is weaker
+than a sign-in. Pastor Wolfmueller chose it on December 21, 2026.
+
+**The layout is checked against the approval.** `render/fidelity.py` reads
+every finished sheet and site page back. Each approved block must stand
+there whole and in order, and any word that is neither approved nor a known
+label stops the build.
+
+**Identity, in the app.** The review app still works for a pastor who
+prefers it, and is not required. Its service verifies a Google ID token against
 Google's key set and checks the address against
 `standards/reviewers.yml`, so an approval names an account that actually
 authenticated rather than a name someone typed.
@@ -120,6 +137,15 @@ word for word.
 
 ## Quick start
 
+Publication lays out the generated sheets with `tools/paginate.py`, checks
+them independently with `tools/fit_check.py`, then prints them with
+`tools/print_pdf.py`. The print step refreshes the ZIP and output inventory
+after all PDFs succeed. Skeleton page counts describe starting sections;
+long approved material gets continuation pages with the same type, columns,
+running headers and numbered footers. When closer spacing would save a sheet
+it is used; the type is never made smaller. Paragraphs and complete lesson steps
+move intact. A block taller than an entire sheet still fails publication.
+
 For working on the pipeline itself. Running it is the workflows' job.
 
 ```powershell
@@ -142,8 +168,8 @@ touch real content.
 
 Fetching Scripture, refreshing review data, building what is approved and
 publishing all run on GitHub Actions. `fetch_scripture.py`,
-`make_review.py`, `publish_site.py`, `publish_r2.py` and `approve.py`
-refuse to run anywhere else. `--local` gets past that, and it exists for
+`make_review.py`, `publish_site.py` and `publish_r2.py` refuse to run
+anywhere else. `approve.py` runs in a session only with the pastor's words. `--local` gets past that, and it exists for
 working on those tools, not for doing their jobs by hand.
 
 ---
@@ -166,7 +192,7 @@ working on those tools, not for doing their jobs by hand.
 | `lint.py` | Content vs `rules.yml`. `--baseline` fails only on new violations. |
 | `verify.py` | Does content still match its approval? |
 | `history.py` | Who approved what, when, and whether it still applies. |
-| `approve.py` | Record a review from the command line, for development only. Approvals come from the review app. |
+| `approve.py` | Record the approval a pastor gave in a Claude session, with `--words` and `--shown`. |
 | `build.py` | Render handoff, printed sheets, web site, ZIP and app export. Refuses unapproved. |
 | `fit_check.py` | Does any sheet run past the page box? Run by `publish.yml`. |
 | `print_pdf.py` | Turn the built sheets into PDFs, in a browser. Run by `publish.yml`. |

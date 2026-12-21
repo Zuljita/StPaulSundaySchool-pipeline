@@ -55,8 +55,8 @@ from pathlib import Path
 from ..model import REPO_ROOT, Lesson, Piece, Section, _normalize_heading
 from ..scripture import (VERSE_MARK, is_excerpt, parse_exact_reference,
                          words)
-from .blocks import blocks
-from .handoff import piece_heading
+from .blocks import blocks, lines, table_rows
+from .handoff import intro, nursery_is_split, piece_heading
 
 DESIGN_ROOT = REPO_ROOT / "design_standards"
 TOKEN_DIR = DESIGN_ROOT / "tokens"
@@ -81,6 +81,8 @@ SCREEN_BACKDROP = "#e8e6e0"
 # level. Built from the labels handoff.py already defines so the two
 # cannot drift.
 NURSERY_CHIP = "Nursery Notes · Birth–3"
+# After the split, 06-Piece-Specifications §1.
+NURSERY_1_CHIP = "Nursery 1 Notes · Birth–2"
 
 
 # ---------------------------------------------------------------------
@@ -91,7 +93,10 @@ _BOLD = re.compile(r"\*\*(.+?)\*\*")
 _ITALIC = re.compile(r"(?<!\*)\*([^*]+?)\*(?!\*)")
 
 # Underscores typed as a line to write an answer on.
-_WRITE_RULE = re.compile(r"_{6,}")
+_BLANK = re.compile(r"_{3,}")
+# At the end of a line and this long, it is a ruled line of its own. A
+# shorter run, or one with words after it, is a blank inside a sentence.
+_WRITE_RULE = re.compile(r"_{25,}\s*$")
 
 # "1 · The gathering (5 min)" — the lesson steps carry their own number
 # and duration, and the design system sets both in a minute column to the
@@ -114,7 +119,46 @@ def _inline(text: str) -> str:
     out = _esc(text)
     out = _BOLD.sub(r"<strong>\1</strong>", out)
     out = _ITALIC.sub(r"<em>\1</em>", out)
-    return out
+    return _BLANK.sub(
+        lambda m: f'<span class="blank" style="width: {len(m.group()) * 0.5:g}em;"></span>',
+        out)
+
+
+def _broken(text: str) -> str:
+    """One block's text, on the lines the author wrote it on."""
+    return "<br>".join(_inline(line) for line in lines(text))
+
+
+def _copy(text: str, *, attr: str = "") -> str:
+    """One paragraph, with any ruled answer lines drawn under their words."""
+    out: list[str] = []
+    held: list[str] = []
+    if not attr and re.fullmatch(r"\*\*[^*]+\*\*", text.strip()):
+        attr = ' class="lead"'          # a question, with its answer under it
+
+    def flush() -> None:
+        if held:
+            out.append(f"<p{attr}>{'<br>'.join(held)}</p>")
+            held.clear()
+
+    for line in lines(text):
+        lead, ruled = _WRITE_RULE.subn("", line)
+        if lead.strip():
+            held.append(_inline(lead.strip()))
+        if ruled:
+            flush()
+            out.append(_lines(1))
+    flush()
+    return "".join(out)
+
+
+def _table(text: str) -> str:
+    head, rows = table_rows(text)
+    top = ("<tr>" + "".join(f"<th>{_inline(c)}</th>" for c in head) + "</tr>"
+           if head else "")
+    return '<table class="grid">' + top + "".join(
+        "<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>"
+        for r in rows) + "</table>"
 
 
 def _paragraphs(body: str, *, cls: str = "") -> str:
@@ -146,20 +190,16 @@ def _paragraphs(body: str, *, cls: str = "") -> str:
         if kind == "subhead":
             out.append(f'<h3 class="lbl">{_inline(text)}</h3>')
         elif kind == "scripture":
-            out.append(f'<p class="quote">{_inline(text)}</p>')
+            out.append(f'<p class="quote">{_broken(text)}</p>')
+        elif kind == "table":
+            out.append(_table(text))
+        elif kind == "write":
+            out.append(_lines(len(text.splitlines())))
         else:
-            # A run of underscores is a line for a student to write on,
-            # which the design system draws rather than types. Set as
-            # typed underscores it is one unbreakable forty-character
-            # word, and it pushed a handout 70px off the side of the
-            # sheet. The rule is the same thing the text asks for, at the
-            # column's width, and it can break.
-            rules = len(_WRITE_RULE.findall(text))
-            lead = _WRITE_RULE.sub("", text).strip()
-            if lead:
-                out.append(f"<p{attr}>{_inline(lead)}</p>")
-            if rules:
-                out.append(_lines(rules))
+            # The design system draws a writing line rather than typing
+            # it. Typed, it is one unbreakable forty-character word, and
+            # it pushed a handout 70px off the side of the sheet.
+            out.append(_copy(text, attr=attr))
     flush()
     return "".join(out)
 
@@ -346,8 +386,7 @@ strong { font-weight: var(--weight-strong); }
   display: grid;
   grid-template-columns: var(--grid-rail);
   gap: var(--grid-gutter);
-  flex: 1;
-  min-height: 0;
+  flex: none;
 }
 /* The family take-home is the exception: no rail, flowing bands. */
 .frame.one { grid-template-columns: 1fr; }
@@ -362,6 +401,37 @@ strong { font-weight: var(--weight-strong); }
 }
 .rail p, .rail li { font-size: var(--size-scripture-sm); line-height: var(--lh-body); }
 .rail > * { flex: none; }
+
+/* Paragraphs in one section stand apart, at the smallest step the system
+   has. Without it a question and the next one read as a single block. */
+.stack p + p, .rail p + p, .stack p + .ticks, .stack .ticks + p,
+.stack p + .lines, .stack .lines + p, .stack .grid + p, .stack p + .grid { margin-top: var(--stack-xs); }
+.stack > p + p, .stack p.lead + p { margin-top: 0; }
+.inner > .stack + .stack, .inner > .stack + .frame, .inner > .frame + .stack { margin-top: var(--stack-lg); }
+
+/* Two columns down the sheet. The height is what the sheet has left, so
+   copy that does not fit makes a third column, and the layout pass sees it. */
+.inner > .columns {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  column-count: 2;
+  column-gap: var(--grid-gutter);
+  column-rule: var(--rule-hair) solid var(--border-hairline-soft);
+  column-fill: auto;
+}
+.columns > * + * { margin-top: var(--stack-md); }
+.columns .lbl { break-after: avoid; }
+.columns .step, .columns li { break-inside: avoid; }
+.columns p { orphans: 2; widows: 2; }
+.columns .scripture { column-count: 1; }
+
+/* The layout pass sets a piece this way when doing so saves a sheet. The
+   type is the same size; the space is the system's own tighter measure. */
+.page.tight .inner { padding: var(--lesson-pad-top) var(--page-pad-side) var(--lesson-pad-foot); }
+.page.tight, .page.tight .step .what p, .page.tight .rail p, .page.tight .quote { line-height: var(--lh-body-tight); }
+.page.tight .masthead, .page.tight .theme { margin-bottom: var(--stack-xs); }
+.page.tight .stack-lg, .page.tight .stack { row-gap: var(--stack-sm); }
 
 .quote { font-size: var(--size-scripture); line-height: var(--lh-scripture); }
 
@@ -506,6 +576,36 @@ strong { font-weight: var(--weight-strong); }
   height: var(--writing-height);
 }
 
+.blank {
+  display: inline-block;
+  max-width: 100%;
+  height: 1em;
+  border-bottom: var(--rule-hair) solid var(--rule-writing);
+  vertical-align: baseline;
+}
+
+.grid { width: 100%; border-collapse: collapse; font-size: var(--size-body-sm); line-height: var(--lh-body-tight); }
+.grid th, .grid td {
+  border: var(--rule-hair) solid var(--border-hairline);
+  padding: 5px 7px;
+  text-align: left;
+  vertical-align: top;
+  height: var(--writing-height);
+}
+
+/* A sheet that is one picture and nothing else: the front of the
+   Teaching Picture, and the Pre-K coloring sheet. */
+.page.plate-page .inner { align-items: center; justify-content: center; }
+.plate-page img { display: block; max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
+.plate-page.turned img {
+  flex: none;
+  max-width: none;
+  max-height: none;
+  width: calc(var(--page-height) - var(--page-pad-top) - var(--page-pad-foot));
+  height: calc(var(--page-width) - 2 * var(--page-pad-side));
+  transform: rotate(90deg);
+}
+
 footer.sheet {
   border-top: var(--rule-hair) solid var(--border-hairline);
   margin-top: auto;
@@ -591,8 +691,9 @@ def write_assets(out_dir: Path, lesson: Lesson | None = None) -> list[Path]:
         written.append(target)
 
     if lesson is not None:
-        plate = _plate_file(lesson)
-        if plate is not None:
+        for plate in (_plate_file(lesson), _plate_file(lesson, "craft_art")):
+            if plate is None:
+                continue
             (assets / "art").mkdir(parents=True, exist_ok=True)
             target = assets / "art" / plate.name
             shutil.copyfile(plate, target)
@@ -752,6 +853,13 @@ def _page(inner: str, *, lesson_padding: bool = False, draft: bool = False) -> s
     return f'<section class="{cls}">{mark}<div class="inner">{inner}</div></section>'
 
 
+def _plate_page(name: str, alt: str, *, draft: bool = False) -> str:
+    """One picture, as large as the sheet allows, and nothing else."""
+    mark = '<span class="draft-mark">Draft · do not distribute</span>' if draft else ""
+    return (f'<section class="page plate-page">{mark}<div class="inner">'
+            f'<img src="{ASSET_DIR}/art/{name}" alt="{alt}"></div></section>')
+
+
 def _paginate(parts: list[tuple[str, bool]], *, chip: str, date: str,
               credit: list[str], draft: bool) -> list[str]:
     """Stamp the footers, once the page count is known.
@@ -768,6 +876,12 @@ def _paginate(parts: list[tuple[str, bool]], *, chip: str, date: str,
                        credit if i == total else None)
         out.append(_page(body + foot, lesson_padding=lesson_padding, draft=draft))
     return out
+
+
+def _intro(lesson: Lesson, piece: Piece) -> str:
+    """Copy that stands above the piece's first section."""
+    copy = "".join(_copy(t) for t in intro(lesson, piece))
+    return f'<div class="stack opening">{copy}</div>' if copy else ""
 
 
 def _credits(lesson: Lesson, piece: Piece, section: Section | None) -> list[str]:
@@ -793,8 +907,37 @@ def _credits(lesson: Lesson, piece: Piece, section: Section | None) -> list[str]
     if section is not None:
         for kind, block in blocks(section.body):
             if kind != "rule":
-                out.append(_inline(block))
-    return out
+                out.append(_broken(block))
+    # The publisher's notice stands in lesson.yml and in the piece. The
+    # same words are printed once.
+    once: list[str] = []
+    for text in sorted(out, key=lambda t: -len(t)):
+        if not any(" ".join(words(text)) in " ".join(words(o)) for o in once):
+            once.append(text)
+    return [t for t in dict.fromkeys(out) if t in once]
+
+
+_CREDIT = re.compile(r"\u00a9|Public domain|Used by permission|quotations are from|"
+                     r"taken from the New King James", re.I)
+
+
+def _split_credits(sections: list[Section]) -> list[Section]:
+    """A handout's credits, taken off the end of its last section.
+
+    A student piece has no Credits heading. Its notices follow a rule at
+    the foot of the Closing, and read as part of the Closing they were set
+    at reading size, often alone on a second sheet.
+    """
+    if not sections or any(s.heading.strip().lower() == "credits" for s in sections):
+        return list(sections)
+    last = sections[-1]
+    parts = re.split(r"\n[ \t]*-{3,}[ \t]*\n", "\n" + last.body + "\n")
+    tail = [t for k, t in blocks(parts[-1]) if k != "rule"]
+    if len(parts) < 2 or not tail or not all(_CREDIT.search(t) for t in tail):
+        return list(sections)
+    body = "\n\n---\n\n".join(p.strip("\n") for p in parts[:-1])
+    return [*sections[:-1], Section(last.heading, body),
+            Section("Credits", parts[-1].strip("\n"))]
 
 
 class Pool:
@@ -808,7 +951,7 @@ class Pool:
     """
 
     def __init__(self, piece: Piece) -> None:
-        self._sections = list(piece.sections)
+        self._sections = _split_credits(piece.sections)
         self._taken: set[int] = set()
 
     def take(self, *names: str) -> Section | None:
@@ -878,7 +1021,7 @@ def _steps(section: Section | None) -> str:
             else:
                 steps.append({"when": "", "head": _inline(text), "body": []})
             continue
-        para = f"<p>{_inline(text)}</p>"
+        para = _paragraphs(text) if kind in ("table", "write") else _copy(text)
         (steps[-1]["body"] if steps else lead).append(para)
 
     if not (lead or steps):
@@ -901,7 +1044,8 @@ def _steps(section: Section | None) -> str:
 # copyright notice a sheet carries. Named here rather than inferred,
 # because a piece landing on the wrong side of it prints the wrong
 # publisher's notice.
-TEACHER_FACING = ("teacher_guide", "nursery_notes", "family_take_home")
+TEACHER_FACING = ("teacher_guide", "nursery_notes", "family_take_home",
+                  "teaching_picture")
 
 # design_standards/tokens/colors.css carries five season tokens. Which
 # season a Sunday falls in is a liturgical fact, not a design one, so
@@ -933,7 +1077,11 @@ def _season(lesson: Lesson) -> tuple[str, str | None]:
 
 def _meta(lesson: Lesson) -> tuple[str, str, str]:
     m = lesson.meta
-    date = _esc(str(m.get("date_display") or m.get("date") or ""))
+    shown = str(m.get("date_display") or "")
+    if not shown and m.get("date"):
+        d = lesson.date
+        shown = f"{d:%B} {d.day}, {d.year}"
+    date = _esc(shown)
     occasion = _esc(str(m.get("liturgical_day") or ""))
     reference = _esc(str(m.get("gospel") or ""))
     return date, occasion, reference
@@ -951,7 +1099,7 @@ def _title(lesson: Lesson, piece: Piece) -> str:
 
 def _chip_text(lesson: Lesson, piece: Piece) -> str:
     if piece.type == "nursery_notes":
-        return _esc(NURSERY_CHIP)
+        return _esc(NURSERY_1_CHIP if nursery_is_split(lesson) else NURSERY_CHIP)
     return _esc(piece_heading(lesson, piece))
 
 
@@ -997,14 +1145,14 @@ def _hymn(lesson: Lesson) -> str:
     return _esc(" · ".join(parts))
 
 
-def _plate_file(lesson: Lesson) -> Path | None:
+def _plate_file(lesson: Lesson, key: str = "art") -> Path | None:
     """The week's painting on disk, when `art.source` names one.
 
     `art.source` may be a filename beside the week's content or a prose
     credit ("Schnorr von Carolsfeld, plate 42"). Only the first is a
     plate to print; the second is read as a credit and nothing more.
     """
-    a = lesson.meta.get("art")
+    a = lesson.meta.get(key)
     if not isinstance(a, dict) or not a.get("source"):
         return None
     candidate = lesson.dir / str(a["source"])
@@ -1021,9 +1169,11 @@ def _art(lesson: Lesson) -> tuple[str | None, str]:
     a = lesson.meta.get("art")
     if not isinstance(a, dict):
         return None, ""
-    credit = _esc(" · ".join(str(a[k]) for k in ("plate_title", "source")
-                                 if a.get(k)))
     plate = _plate_file(lesson)
+    # A filename is where the picture is, not who made it.
+    source = a.get("credit") or (None if plate or str(a.get("source") or "").startswith("art/")
+                                 else a.get("source"))
+    credit = _esc(" · ".join(str(x) for x in (a.get("plate_title"), source) if x))
     if plate is not None:
         return f"{ASSET_DIR}/art/{plate.name}", credit
     return None, credit
@@ -1061,11 +1211,11 @@ def _pair_from(lesson: Lesson, section: Section | None) -> str:
             if kind == "rule":
                 continue
             if not law and _LAW_LEAD.match(text):
-                law = _inline(_LAW_LEAD.sub("", text))
+                law = _broken(_LAW_LEAD.sub("", text))
             elif not gospel and _GOSPEL_LEAD.match(text):
-                gospel = _inline(_GOSPEL_LEAD.sub("", text))
+                gospel = _broken(_GOSPEL_LEAD.sub("", text))
             else:
-                lead.append(f"<p>{_inline(text)}</p>")
+                lead.append(f"<p>{_broken(text)}</p>")
         if law or gospel:
             return (f"<div>{_section_label(_esc(section.heading))}"
                     f'{"".join(lead)}{_pair(law, gospel)}</div>')
@@ -1079,7 +1229,19 @@ def _pair_from(lesson: Lesson, section: Section | None) -> str:
     return ""
 
 
-def _navy_from(section: Section | None, label: str, fallback_ref: str) -> str:
+def _is_gospel(lesson: Lesson, verse: str) -> bool:
+    """Is this verse out of the week's Gospel? Only then is the Gospel's
+    reference the right one to print under it. A verse from Philippians
+    was credited to John."""
+    bare = re.sub(r"\s*\([^)]*\)\s*$", "", verse)
+    found = words(bare)
+    gospel = words(str(lesson.meta.get("gospel_text") or ""))
+    return bool(found) and any(gospel[i:i + len(found)] == found
+                               for i in range(len(gospel) - len(found) + 1))
+
+
+def _navy_from(lesson: Lesson, section: Section | None, label: str,
+               fallback_ref: str) -> str:
     """A section set as the one solid panel on the sheet.
 
     The first paragraph is the thing the room should leave with. A
@@ -1095,9 +1257,9 @@ def _navy_from(section: Section | None, label: str, fallback_ref: str) -> str:
     if not body:
         return ""
 
-    verse = _inline(body[0][1])
+    verse = _broken(body[0][1])
     rest = body[1:]
-    ref = fallback_ref
+    ref = fallback_ref if _is_gospel(lesson, body[0][1]) else ""
     if rest:
         candidate = rest[0][1].strip()
         bare = re.sub(r"\s*\([^)]*\)\s*$", "", candidate)   # "Luke 7:13 (ESV)"
@@ -1105,7 +1267,7 @@ def _navy_from(section: Section | None, label: str, fallback_ref: str) -> str:
             ref = _esc(candidate)
             rest = rest[1:]
 
-    tail = "".join(f"<p>{_inline(t)}</p>" for _, t in rest)
+    tail = "".join(_copy(t) for _, t in rest)
     return _navy(label, verse, ref) + (f'<div class="after-panel">{tail}</div>' if tail else "")
 
 
@@ -1139,6 +1301,51 @@ CATECHISM = ("From the Small Catechism", "Catechism Connection",
 QUESTIONS = ("Discussion Guardrails", "What Children Ask")
 
 
+# 06-Piece-Specifications §6.1, "Layout. Pre-K/K, Primary, and
+# Intermediate run single-column. Middle School and High School run
+# two-column."
+TWO_COLUMN_LEVELS = ("middle_school", "high_school")
+
+
+def _guide_in_order(lesson: Lesson, piece: Piece, pool: Pool, *,
+                    draft: bool) -> list[str]:
+    """A guide in the order 06-Piece-Specifications §6.1 fixes.
+
+    From October 18, 2026 a guide opens with At a Glance and The Lesson,
+    and its text points forward: "printed below". The older three-page
+    plan moved At a Glance behind the Gospel and The Lesson to the end,
+    so those pointers were wrong. A guide written in the new order prints
+    in the order it was written and approved.
+    """
+    date, occasion, reference = _meta(lesson)
+    season, season_var = _season(lesson)
+    chip = _chip_text(lesson, piece)
+    credits = pool.take("Credits")
+    columns = piece.level in TWO_COLUMN_LEVELS
+    body = []
+    for section in pool.rest():
+        name = _normalize_heading(section.heading)
+        if name == "the lesson":
+            body.append(_steps(section))
+        elif name == "the text":
+            body.append(_gospel_block(lesson, section))
+        elif name.startswith("law and gospel") and not columns:
+            body.append(_pair_from(lesson, section))
+        else:
+            body.append(_block(section))
+    shape = "stack columns" if columns else "stack stack-lg"
+    page = "".join([
+        _masthead(chip=chip, title=_title(lesson, piece), date=date,
+                  occasion=occasion, reference=reference,
+                  season=season, season_var=season_var),
+        _theme_line(_theme(lesson)),
+        _intro(lesson, piece),
+        f'<div class="{shape}">{"".join(body)}</div>',
+    ])
+    return _paginate([(page, False)], chip=chip, date=date, draft=draft,
+                     credit=_credits(lesson, piece, credits))
+
+
 def _teacher_guide(lesson: Lesson, piece: Piece, pool: Pool, *,
                    draft: bool) -> list[str]:
     """Three pages, laid out as design_standards/CLAUDE.md lays them out.
@@ -1160,6 +1367,9 @@ def _teacher_guide(lesson: Lesson, piece: Piece, pool: Pool, *,
     chip = _chip_text(lesson, piece)
     running = f"{occasion} · {date}".strip(" ·")
 
+    if piece.sections and _normalize_heading(piece.sections[0].heading) == "at a glance":
+        return _guide_in_order(lesson, piece, pool, draft=draft)
+
     needs = pool.take("What You Need")
     in_the_room = pool.take("This Week in the Room", "Lesson Overview")
     teacher = pool.take("For the Teacher")
@@ -1176,12 +1386,16 @@ def _teacher_guide(lesson: Lesson, piece: Piece, pool: Pool, *,
     rest = pool.rest()
 
     # Page 1 — sidebar: what a teacher reaches for. Main column: the prep.
-    rail = "".join([_block(needs), _reference_block(lesson), _block(in_the_room)])
+    # The reference is in the masthead too, so it does not hold a column
+    # open by itself.
+    rail = "".join([_block(needs), _reference_block(lesson), _block(in_the_room)]) \
+        if needs or in_the_room else ""
     page1 = "".join([
         _masthead(chip=chip, title=_title(lesson, piece), date=date,
                   occasion=occasion, reference=reference,
                   season=season, season_var=season_var),
         _theme_line(_theme(lesson)),
+        _intro(lesson, piece),
         _frame(rail, "".join([_block(teacher), _pair_from(lesson, law_gospel),
                               _block(memory), _block(hymn)])),
     ])
@@ -1227,7 +1441,7 @@ def _teacher_guide(lesson: Lesson, piece: Piece, pool: Pool, *,
 _PASSAGE_MIN_WORDS = 20
 
 
-def _gospel_block(lesson: Lesson, text: Section | None) -> str:
+def _gospel_block(lesson: Lesson, text: Section | None, *, label: str = "") -> str:
     """The Gospel in full, and whatever the section says around it.
 
     The piece's "The Text" section holds two different things: a line
@@ -1245,7 +1459,17 @@ def _gospel_block(lesson: Lesson, text: Section | None) -> str:
     if not passage:
         return _block(text)
 
-    heading = _esc(text.heading) if text else "The Holy Gospel"
+    heading = label or (_esc(text.heading) if text else "The Holy Gospel")
+    if text is not None:
+        # Written a verse to a block, no one block is long enough to know
+        # as the passage, so the section is read as a whole. Only when it
+        # is the whole passage, word for word, is the publisher's setting
+        # used in its place; anything else prints as the piece has it.
+        body = re.sub(r"\s*\(ESV\)\s*$", "", text.body)
+        if words(body) == words(passage):
+            tag = " (ESV)" if body != text.body else ""
+            return (f"<div>{_section_label(heading)}"
+                    f"{_scripture(passage.rstrip() + tag)}</div>")
     around = []
     if text is not None:
         for kind, block in blocks(text.body):
@@ -1254,7 +1478,7 @@ def _gospel_block(lesson: Lesson, text: Section | None) -> str:
             if (len(words(block)) >= _PASSAGE_MIN_WORDS
                     and is_excerpt(block, passage)):
                 continue          # the passage itself, set below
-            around.append(f"<p>{_inline(block)}</p>")
+            around.append(_copy(block))
     return (f"<div>{_section_label(heading)}{''.join(around)}"
             f"{_scripture(passage)}</div>")
 
@@ -1276,7 +1500,14 @@ def _reference_block(lesson: Lesson) -> str:
 
 def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
                      draft: bool) -> list[str]:
-    """One sheet: rail, the Gospel, the memory panel, then the activities."""
+    """Rail, the Gospel, the memory panel, then the activities.
+
+    The craft page borrows this frame without the Gospel or the hymn:
+    06-Piece-Specifications §7, "no printed text to mark up, no hymn
+    section", because its children do not read yet. Its coloring sheet
+    follows on a page of its own.
+    """
+    craft = piece.type == "craft_page"
     date, occasion, reference = _meta(lesson)
     season, season_var = _season(lesson)
     chip = _chip_text(lesson, piece)
@@ -1285,18 +1516,26 @@ def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
     memory = pool.take("Memory Work")
     prayer = pool.take("Closing Prayer", "Pray this Together")
     credits = pool.take("Credits")
+    collect = pool.take("Opening Prayer", "The Collect", "Collect")
+    stanza = pool.take("Hymn")
+    text = pool.take("The Text")
+    closing = pool.take("Closing")
     activities = pool.rest()
 
-    hymn = _hymn(lesson)
+    hymn = "" if craft else _hymn(lesson)
+    if stanza:
+        song = _tint([(_esc(stanza.heading), _paragraphs(stanza.body))])
+    else:
+        song = _tint([("Hymn", f"<p>{hymn}</p>")]) if hymn else ""
     rail = "".join([
-        _tint([("Hymn", f"<p>{hymn}</p>")]) if hymn else "",
+        song,
         _block(catechism),
+        _block(collect),
         _block(prayer),
         _rail_artwork(lesson),
     ])
 
-    gospel = _scripture(str(lesson.meta.get("gospel_text") or ""))
-    panel = _navy_from(memory, "Memory Work", reference)
+    panel = _navy_from(lesson, memory, "Memory Work", reference)
     if not panel:
         panel = _navy("Memory Work", _memory_verse(lesson, piece), reference)
 
@@ -1306,23 +1545,30 @@ def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
     even = len(cards) - len(cards) % 2
     band = ""
     if cards[:even]:
-        band += f'<div class="bands two">{"".join(cards[:even])}</div>'
+        band += "".join(f'<div class="bands two">{"".join(cards[i:i + 2])}</div>'
+                        for i in range(0, even, 2))
     band += "".join(cards[even:])
 
     gospel_block = ""
-    if gospel:
+    if text or (lesson.meta.get("gospel_text") and not craft):
         label = "The Holy Gospel" + (f" · {reference}" if reference else "")
-        gospel_block = f"<div>{_section_label(label)}{gospel}</div>"
+        gospel_block = _gospel_block(lesson, text, label=label)
 
     page = "".join([
         _masthead(chip=chip, title=_title(lesson, piece), date=date,
                   occasion=occasion, reference=reference,
                   season=season, season_var=season_var),
         _theme_line(_theme(lesson)),
-        _frame(rail, f"{gospel_block}{panel}{band}"),
+        _intro(lesson, piece),
+        _frame(rail, f"{gospel_block}{panel}{band}{_block(closing)}"),
     ])
-    return _paginate([(page, False)], chip=chip, date=date, draft=draft,
-                     credit=_credits(lesson, piece, credits))
+    pages = _paginate([(page, False)], chip=chip, date=date, draft=draft,
+                      credit=_credits(lesson, piece, credits))
+    art = lesson.meta.get("craft_art")
+    coloring = _plate_file(lesson, "craft_art") if craft else None
+    if coloring is not None and art.get("piece", piece.id) == piece.id:
+        pages.append(_plate_page(coloring.name, "Coloring sheet", draft=draft))
+    return pages
 
 
 def _family_take_home(lesson: Lesson, piece: Piece, pool: Pool, *,
@@ -1343,7 +1589,7 @@ def _family_take_home(lesson: Lesson, piece: Piece, pool: Pool, *,
     credits = pool.take("Credits")
     rest = pool.rest()
 
-    panel = _navy_from(verse, _esc(verse.heading) if verse else "", reference)
+    panel = _navy_from(lesson, verse, _esc(verse.heading) if verse else "", reference)
 
     band = ""
     if question or parents:
@@ -1353,7 +1599,7 @@ def _family_take_home(lesson: Lesson, piece: Piece, pool: Pool, *,
                   occasion=occasion, reference=reference,
                   season=season, season_var=season_var),
         _theme_line(_theme(lesson)),
-        f'<div class="stack stack-lg">{panel}{_block(heard)}{band}</div>',
+        f'<div class="stack stack-lg">{panel}{_intro(lesson, piece)}{_block(heard)}{band}</div>',
     ])
 
     body2 = "".join([_block(catechism), _block(prayer), _block(hymn),
@@ -1396,10 +1642,40 @@ def _nursery_notes(lesson: Lesson, piece: Piece, pool: Pool, *,
                   occasion=occasion, reference=reference,
                   season=season, season_var=season_var),
         _theme_line(_theme(lesson)),
+        _intro(lesson, piece),
         _frame(rail, _flow(rest)),
     ])
     return _paginate([(page, False)], chip=chip, date=date, draft=draft,
                      credit=_credits(lesson, piece, credits))
+
+
+def _teaching_picture(lesson: Lesson, piece: Piece, pool: Pool, *,
+                      draft: bool) -> list[str]:
+    """06-Piece-Specifications §9b: one sheet, both sides.
+
+    "Front. The week's picture, as large as the page allows. Nothing else
+    is printed on the front: no title, no caption, no credit." The back
+    is for the teacher, and carries no hymn, prayer or Gospel text.
+    """
+    date, occasion, reference = _meta(lesson)
+    season, season_var = _season(lesson)
+    chip = _chip_text(lesson, piece)
+    credits = pool.take("Credits")
+    back = "".join([
+        _masthead(chip=chip, title=_title(lesson, piece), date=date,
+                  occasion=occasion, reference=reference,
+                  season=season, season_var=season_var),
+        _theme_line(_theme(lesson)),
+        _intro(lesson, piece),
+        f'<div class="stack stack-lg">{_flow(pool.rest())}</div>',
+    ])
+    pages = _paginate([(back, False)], chip=chip, date=date, draft=draft,
+                      credit=_credits(lesson, piece, credits))
+    plate = _plate_file(lesson)
+    if plate is None:
+        return pages
+    _, credit = _art(lesson)
+    return [_plate_page(plate.name, credit, draft=draft)] + pages
 
 
 SKELETONS = {
@@ -1408,6 +1684,7 @@ SKELETONS = {
     "craft_page": _student_handout,      # borrows the student skeleton
     "family_take_home": _family_take_home,
     "nursery_notes": _nursery_notes,
+    "teaching_picture": _teaching_picture,
 }
 
 
@@ -1425,6 +1702,7 @@ DOC = """\
 <link rel="stylesheet" href="{assets}/tokens/{stylesheet}">
 </head>
 <body>
+{continuation}
 {pages}
 </body>
 </html>
@@ -1451,6 +1729,10 @@ def render(lesson: Lesson, piece: Piece, source_hash: str, out_path: Path,
     out_path.write_text(
         DOC.format(title=_esc(title.strip(" ·")), source_hash=_esc(source_hash),
                    assets=ASSET_DIR, stylesheet=STYLESHEET_NAME,
+                   continuation='<template id="continuation-header">' +
+                   _running_header(_chip_text(lesson, piece),
+                                   " · ".join(x for x in _meta(lesson)[:2] if x)) +
+                   '</template>',
                    pages="\n".join(pages)),
         encoding="utf-8", newline="\n")
     return out_path

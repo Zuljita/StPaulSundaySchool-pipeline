@@ -8,9 +8,11 @@ what changed between two approved versions without opening Word.
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 from ..model import Lesson, Piece
+from .blocks import blocks
 
 PIECE_LABELS = {
     "family_take_home": "Family Take-Home",
@@ -18,11 +20,13 @@ PIECE_LABELS = {
     "teacher_guide": "Teacher's Guide",
     "student_handout": "Student Handout",
     "craft_page": "Craft Page",
+    "teaching_picture": "Teaching Picture",
 }
 
 LEVEL_LABELS = {
     "all": "All Ages",
     "nursery": "Nursery",
+    "nursery_2": "Nursery 2",
     "pre_k": "Pre-K / K",
     "primary": "Primary 1–2",
     "intermediate": "Intermediate 3–5",
@@ -31,9 +35,45 @@ LEVEL_LABELS = {
 }
 
 
+# Nursery split in two on September 27, 2026 (rules.yml, level_labels).
+# A Sunday before it keeps the label it was approved under.
+NURSERY_SPLIT = date(2026, 9, 27)
+
+
+def nursery_is_split(lesson: Lesson) -> bool:
+    try:
+        return lesson.date >= NURSERY_SPLIT
+    except (TypeError, ValueError):
+        return False
+
+
+def intro(lesson: Lesson, piece: Piece) -> list[str]:
+    """Approved paragraphs that stand above the first section.
+
+    A piece opens with its theme line and an identity line, and both are
+    set in the masthead. Anything else there is copy: the Family
+    Take-Home's opening paragraph was dropped by every renderer because
+    each one read only the sections.
+    """
+    m = lesson.meta
+    marks = [str(m[k]) for k in ("gospel", "liturgical_day") if m.get(k)]
+    out = []
+    for kind, text in blocks(piece.preamble):
+        if kind == "rule":
+            continue
+        bold = text.startswith("**") and text.endswith("**") and "**" not in text[2:-2]
+        identity = "\u00b7" in text and any(k in text for k in marks)
+        if bold or identity:
+            continue
+        out.append(text)
+    return out
+
+
 def piece_heading(lesson: Lesson, piece: Piece) -> str:
     level = LEVEL_LABELS.get(piece.level, piece.level)
     label = PIECE_LABELS.get(piece.type, piece.type)
+    if piece.level == "nursery" and nursery_is_split(lesson):
+        return label.replace("Nursery", "Nursery 1", 1)
     if piece.level in ("all", "nursery"):
         return label
     return f"{level} · {label}"

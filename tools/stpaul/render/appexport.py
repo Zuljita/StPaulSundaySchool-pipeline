@@ -21,7 +21,7 @@ import json
 from pathlib import Path
 
 from ..model import Lesson, Piece
-from .handoff import LEVEL_LABELS, PIECE_LABELS, piece_heading
+from .handoff import LEVEL_LABELS, PIECE_LABELS, intro, piece_heading
 
 # 04-Base44-Markdown-Export-Standard.md §3: body organized by level, in
 # this fixed order.
@@ -44,6 +44,7 @@ def _piece_payload(lesson: Lesson, piece: Piece) -> dict:
         "order": piece.order,
         "label": piece_heading(lesson, piece),
         "title": piece.title,
+        "intro": intro(lesson, piece),
         "sections": [{"heading": s.heading, "body": s.body} for s in piece.sections],
     }
 
@@ -162,6 +163,8 @@ def render_markdown(lesson: Lesson, source_hash: str) -> str:
         if not p:
             continue
         out += ["---", "", f"## {heading}", ""]
+        for text in intro(lesson, p):
+            out += [text, ""]
         for s in p.sections:
             out += [f"**{s.heading}.**", "", s.body, ""]
 

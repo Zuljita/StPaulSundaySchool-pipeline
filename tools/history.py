@@ -101,8 +101,7 @@ def main() -> int:
 
     if not rows:
         print("No reviews on record yet.")
-        print("\nA review appears here once a pastor approves a Sunday in the review")
-        print("app, or once someone runs tools/approve.py.")
+        print("\nA review appears here once a pastor approves a Sunday.")
         return 0
 
     print(f"{len(rows)} review(s), newest first\n")
@@ -114,6 +113,8 @@ def main() -> int:
             marks.append("superseded, the text changed after this")
         if r["method"] == "local-cli":
             marks.append("recorded from the command line")
+        if r["method"] == "in-session":
+            marks.append("approved in a Claude session, in the words above")
 
         who = r["reviewer"] + (f" ({r['role']})" if r["role"] else "")
         print(f"  {r['at']}  {DECISION.get(r['decision'], r['decision'])}")

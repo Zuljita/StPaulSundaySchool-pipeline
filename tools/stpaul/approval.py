@@ -29,6 +29,7 @@ from .model import APPROVALS_DIR, CONTENT_DIR, STANDARDS_DIR
 
 APPROVED = "approved"
 CHANGES_REQUESTED = "changes_requested"
+IN_SESSION = "in-session"
 
 # Status values reported by verify()
 OK = "approved"
@@ -49,7 +50,10 @@ class Review:
     # How the reviewer's identity was established. "google" comes from the
     # approval service, which verified a Google ID token against Google's
     # key set. "local-cli" means someone ran tools/approve.py, which proves
-    # only that they could run the command.
+    # only that they could run the command. "in-session" means the pastor
+    # read the review document in a Claude session and approved it there;
+    # `note` opens with their words. It rests on whose session it was, and
+    # on the GitHub account that committed the record.
     method: str = "local-cli"
     verified_identity: str = ""
 
