@@ -83,7 +83,12 @@ function paginate(doc) {
     // its list, and a question set in bold with its answer.
     const leads = i => {
       const el = chunks[i].el, next = chunks[i + 1]?.el;
-      if (!next || !el.matches('p')) return false;
+      if (!next) return false;
+      // A verse stays with the question asked of it, and "Then close with
+      // the Benediction:" with the Benediction.
+      if (el.matches('.said') && next.matches('p, .lines')) return true;
+      if (!el.matches('p')) return false;
+      if (next.matches('.tint') && el.textContent.trim().endsWith(':')) return true;
       if (next.matches('li, .lines, .draw')) return true;
       return next.matches('p') && el.children.length === 1 &&
         el.firstElementChild.matches('strong') &&

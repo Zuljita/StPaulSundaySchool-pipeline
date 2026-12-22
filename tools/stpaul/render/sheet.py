@@ -575,8 +575,13 @@ strong { font-weight: var(--weight-strong); }
 .page.tight .masthead, .page.tight .theme { margin-bottom: var(--stack-xs); }
 .page.tight .lines .more { display: none; }
 .page.tight .lines { margin-bottom: var(--stack-xs); }
-.page.tight .lines span { height: calc(var(--writing-height) + var(--stack-sm)); }
-.page.tight .stack-lg, .page.tight .stack { row-gap: var(--stack-sm); }
+.page.tight .lines span { height: calc(var(--writing-height) + var(--stack-xs)); }
+.page.tight .stack-lg, .page.tight .stack { row-gap: var(--stack-xs); }
+.page.tight .ttl { margin-bottom: 2px; }
+.page.tight .step { padding-top: 4px; }
+.page.tight .step .what > * + *, .page.tight .stack p + p, .page.tight .after-panel > * + * { margin-top: 3px; }
+.page.tight .said + *, .page.tight * + .said, .page.tight .qa + .qa { margin-top: var(--stack-xs); }
+.page.tight .tint { padding-top: var(--stack-xs); padding-bottom: var(--stack-xs); gap: 3px; }
 
 .quote { font-size: var(--size-scripture); line-height: var(--lh-scripture); }
 
