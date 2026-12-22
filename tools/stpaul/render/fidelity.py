@@ -45,7 +45,7 @@ LABELS = [
     "The Gospel", "Law and Gospel in This Text", "min", "ESV",
     "Page", "of", "Piece", "Season of",
     # The site's own chrome.
-    site.PICTURE_CAPTION, site.COLORING_CAPTION, site.HOME_LABEL, site.PDF_LABEL,
+    site.PICTURE_CAPTION, site.COLORING_CAPTION, site.PDF_LABEL,
     "All the pieces for this Sunday", "Add to home screen",
     "Draft proof. Not approved. Do not distribute.", "Artwork", "Source",
     "Credits",
