@@ -47,6 +47,22 @@ TOLERANCE_PX = 2
 
 PROBE_PATH = "/_fit-check"
 
+# 06-Piece-Specifications section 7: a student handout is one or two pages.
+# It is one sheet of paper, front and back.
+HANDOUT_PAGES = 2
+
+
+def too_long(rows: list[dict]) -> list[str]:
+    """The student handouts that need more than one sheet of paper."""
+    pages: dict[str, int] = {}
+    for r in rows:
+        if "student-handout" in r["sheet"]:
+            pages[r["sheet"]] = pages.get(r["sheet"], 0) + 1
+    return [f"{name}: {n} pages. A student handout is at most {HANDOUT_PAGES}, "
+            f"one sheet front and back." for name, n in pages.items()
+            if n > HANDOUT_PAGES]
+
+
 # Measures in the page rather than beside it: an iframe is same-origin
 # with the sheets, so the probe can read the real laid-out geometry
 # instead of guessing from the markup.
@@ -68,11 +84,21 @@ function measure(doc, name) {
       const pb = page.getBoundingClientRect().bottom;
       footOver = Math.round((fb - pb) * 100) / 100;
     }
+    // A line printed over the footer is inside the page box, so it is
+    // looked for by itself.
+    let onFoot = 0;
+    if (foot && inner) {
+      const top = foot.getBoundingClientRect().top;
+      inner.querySelectorAll(':scope > :not(footer), p, li, .tint, .navy, .art').forEach(el => {
+        if (foot.contains(el)) return;
+        for (const r of el.getClientRects()) onFoot = Math.max(onFoot, Math.round((r.bottom - top) * 100) / 100);
+      });
+    }
     let widest = 0;
-    page.querySelectorAll('.frame, .rail, .stack, .scripture').forEach(el => {
+    page.querySelectorAll('.frame, .rail, .stack, .scripture, .cols, .bands').forEach(el => {
       widest = Math.max(widest, el.scrollWidth - el.clientWidth);
     });
-    out.push({sheet: name, page: i + 1, over, footOver, sideways: widest});
+    out.push({sheet: name, page: i + 1, over, footOver, onFoot, sideways: widest});
   });
   return out;
 }
@@ -157,9 +183,14 @@ def main() -> int:
         if r["footOver"] > TOLERANCE_PX:
             bad.append(f"{r['sheet']} page {r['page']}: the footer sits {r['footOver']}px "
                        f"past the foot of the sheet.")
+        if r["onFoot"] > TOLERANCE_PX:
+            bad.append(f"{r['sheet']} page {r['page']}: content runs {r['onFoot']}px "
+                       f"over the footer.")
         if r["sideways"] > TOLERANCE_PX:
             bad.append(f"{r['sheet']} page {r['page']}: {r['sideways']}px of content "
                        f"runs off the side. A squeezed multi-column block does this.")
+
+    bad += too_long(rows)
 
     pages = len([r for r in rows if not r.get("error")])
     if bad:

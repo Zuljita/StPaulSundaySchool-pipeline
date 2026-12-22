@@ -18,9 +18,29 @@ function paginate(doc) {
 
   const isFurniture = el => el.matches('header, footer.sheet, .theme');
   const bodies = page => [...page.querySelector('.inner').children].filter(el => !isFurniture(el));
-  const signature = pages => pages.flatMap(bodies).map(el => el.textContent).join('').replace(/\s+/g, '');
+  // Two columns side by side run down the sheet together, so what is left of
+  // each goes on to the next sheet. The left ones are marked, and the words
+  // are checked down each side: nothing lost, nothing out of its order.
+  for (const page of originals) {
+    for (const el of page.querySelectorAll('.frame:not(.one) > .rail, .bands.ruled > :first-child')) {
+      el.dataset.side = 'left';
+    }
+  }
+  const squeeze = text => text.replace(/\s+/g, '');
+  const signature = pages => {
+    const left = [], main = [];
+    for (const el of pages.flatMap(bodies)) {
+      const copy = el.cloneNode(true);
+      for (const side of copy.querySelectorAll('[data-side]')) {
+        left.push(side.textContent);
+        side.remove();
+      }
+      main.push(copy.textContent);
+    }
+    return squeeze(main.join('')) + '\n' + squeeze(left.join(''));
+  };
   const images = pages => pages.flatMap(bodies).flatMap(el =>
-    [...el.querySelectorAll('img')].map(img => img.getAttribute('src'))).join('\n');
+    [...el.querySelectorAll('img')].map(img => img.getAttribute('src'))).sort().join('\n');
   const before = signature(originals), beforeImages = images(originals);
   let result = [];
   // The last sheet of a part that ran over, for the next part to finish.
@@ -29,7 +49,7 @@ function paginate(doc) {
   // A lesson step, verse panel, passage, picture, or writing area travels whole.
   // Ordinary sections can break between paragraphs and list items. A block too
   // tall even for a fresh page fails explicitly rather than clipping or shrinking.
-  const atomic = '.step, .navy, .scripture, .pair, .art, .lines, p, li, h1, h2, h3';
+  const atomic = '.step, .navy, .tint, .said, .qa, .stanza, .draw, .scripture, .pair, .art, .lines, p, li, h1, h2, h3';
   function leaves(el, ancestors = []) {
     if (el.matches(atomic) || !el.children.length || [...el.childNodes].some(
         n => n.nodeType === 3 && n.textContent.trim())) {
@@ -45,7 +65,10 @@ function paginate(doc) {
     const bottom = box.bottom - parseFloat(doc.defaultView.getComputedStyle(inner).paddingBottom);
     if (foot.getBoundingClientRect().bottom > bottom + 0.5) return false;
     if (page.scrollHeight > page.clientHeight + 2) return false;
-    return [...page.querySelectorAll('.frame, .rail, .stack, .scripture')].every(
+    // Nothing may reach the footer, whatever kind of block it is.
+    if ([...inner.children].some(el => el !== foot && el.getBoundingClientRect().bottom >
+        foot.getBoundingClientRect().top + 0.5)) return false;
+    return [...page.querySelectorAll('.frame, .rail, .stack, .scripture, .cols, .bands')].every(
       el => el.scrollWidth <= el.clientWidth + 2 && el.getBoundingClientRect().bottom <=
         foot.getBoundingClientRect().top + 0.5);
   }
@@ -60,8 +83,13 @@ function paginate(doc) {
     // its list, and a question set in bold with its answer.
     const leads = i => {
       const el = chunks[i].el, next = chunks[i + 1]?.el;
-      if (!next || !el.matches('p')) return false;
-      if (next.matches('li')) return true;
+      if (!next) return false;
+      // A verse stays with the question asked of it, and "Then close with
+      // the Benediction:" with the Benediction.
+      if (el.matches('.said') && next.matches('p, .lines, .said')) return true;
+      if (!el.matches('p')) return false;
+      if (next.matches('.tint') && el.textContent.trim().endsWith(':')) return true;
+      if (next.matches('li, .lines, .draw')) return true;
       return next.matches('p') && el.children.length === 1 &&
         el.firstElementChild.matches('strong') &&
         el.firstElementChild.textContent === el.textContent;
@@ -134,28 +162,68 @@ function paginate(doc) {
       page = next;
     }
 
+    // A section set in columns, or a band of two, should not leave its first
+    // paragraph alone at the foot of a sheet or its last alone on the next.
+    // When it would, and the part already set is short, the whole of it goes
+    // over. Returns how many groups to hand on.
+    function pullBack(accepted, pending) {
+      const unit = group => group.at(-1).ancestors.find(a => a.matches('.cols, .bands.ruled'));
+      const at = unit(pending[0]);
+      if (!at) return 0;
+      let set = 0;
+      while (set < accepted.length && unit(accepted.at(-1 - set)) === at) set++;
+      if (!set || set === accepted.length) return 0;
+      const left = pending.filter(g => unit(g) === at).length;
+      if (set > 1 && left > 1) return 0;
+      assemble(accepted);
+      const whole = page.getBoundingClientRect().height;
+      const tall = [...page.querySelectorAll('.cols, .bands.ruled')].at(-1)
+        .getBoundingClientRect().height;
+      return tall < whole * 0.4 ? set : 0;
+    }
+
     let accepted = carried?.accepted ?? [];
     let ran = Boolean(carried);
     carried = null;
-    for (const group of groups) {
-      const final = original === originals.at(-1) && group === groups.at(-1);
-      assemble([...accepted, group], final);
-      if (fits(page)) { accepted.push(group); continue; }
-      if (accepted.length) {
-        assemble(accepted);
-        result.push(page);
-        first = false;
-        ran = true;
-        page = null;
-        accepted = [];
-        assemble([group], final);
+    const side = group => group[0].ancestors.find(a => a.dataset.side) ?? null;
+    const last = original === originals.at(-1);
+    let pending = groups;
+    while (pending.length) {
+      // `held` is what a full left column still has to say. Its neighbour
+      // goes on filling this sheet; nothing after the pair may pass it.
+      const held = [];
+      let blocked = null, at = 0;
+      for (; at < pending.length; at++) {
+        const group = pending[at];
+        if (blocked && side(group) === blocked) { held.push(group); continue; }
+        if (blocked && !group[0].ancestors.includes(blocked.parentElement)) break;
+        assemble([...accepted, group], last && !held.length && at === pending.length - 1);
+        if (fits(page)) { accepted.push(group); continue; }
+        if (side(group) && accepted.length) {
+          blocked = side(group);
+          held.push(group);
+          continue;
+        }
+        break;
       }
-      if (!fits(page)) {
-        const block = group.at(-1).el;
+      pending = [...held, ...pending.slice(at)];
+      if (!pending.length) break;
+      if (!accepted.length) {
+        const block = pending[0].at(-1).el;
         throw Error(`A whole ${block.className || block.tagName.toLowerCase()} block cannot fit on a page. ` +
           'No text was removed; review the block or its layout.');
       }
-      accepted.push(group);
+      const back = pullBack(accepted, pending);
+      if (back) {
+        pending = [...accepted.slice(-back), ...pending];
+        accepted = accepted.slice(0, -back);
+      }
+      assemble(accepted);
+      result.push(page);
+      first = false;
+      ran = true;
+      page = null;
+      accepted = [];
     }
     if (!page) assemble([], original === originals.at(-1));
     // Each part opens its own sheet, as the design has it, until one runs
@@ -174,7 +242,8 @@ function paginate(doc) {
   // Same type, closer set, when that saves a sheet of paper.
   const source = originals.map(p => p.cloneNode(true));
   layOut();
-  if (result.length > source.length) {
+  function attempt(dress) {
+    const best = result;
     const swap = pages => {
       const anchor = doc.createComment('');
       result[0].before(anchor);
@@ -182,16 +251,32 @@ function paginate(doc) {
       anchor.before(...pages);
       anchor.remove();
     };
-    const loose = result;
     originals = source.map(p => p.cloneNode(true));
-    originals.forEach(p => p.classList.add('tight'));
+    originals.forEach(dress);
     swap(originals);
     layOut();
-    if (result.length >= loose.length) { swap(loose); result = loose; }
+    if (result.length >= best.length) { swap(best); result = best; }
+  }
+  const tight = p => p.classList.add('tight');
+  if (result.length > source.length) attempt(tight);
+  // A student handout is one sheet of paper, front and back. When its second
+  // page runs over, the rail goes across the top of it and the activities
+  // stand side by side beneath.
+  const abreast = p => p.querySelectorAll('.frame.second').forEach(f => f.classList.add('abreast'));
+  if (source.some(p => p.querySelector('.frame.second'))) {
+    if (result.length > 2) attempt(abreast);
+    if (result.length > 2) attempt(p => { abreast(p); tight(p); });
+  }
+  // The sheets with room to spare take their full spacing back.
+  for (const page of result) {
+    if (!page.classList.contains('tight')) continue;
+    page.classList.remove('tight');
+    if (!fits(page)) page.classList.add('tight');
   }
   if (signature(result) !== before || images(result) !== beforeImages) {
     throw Error('Pagination changed content. Refusing to write the sheet.');
   }
+  doc.querySelectorAll('[data-side]').forEach(el => el.removeAttribute('data-side'));
   result.forEach((page, i) => {
     const foot = page.querySelector('footer.sheet');
     foot.querySelector('.line > :last-child').textContent = `Page ${i + 1} of ${result.length}`;

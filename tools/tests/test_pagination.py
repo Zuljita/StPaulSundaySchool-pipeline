@@ -46,7 +46,7 @@ class Pagination(unittest.TestCase):
         self.assertTrue(rows)
         for row in rows:
             self.assertNotIn('error', row)
-            for key in ('over', 'footOver', 'sideways'):
+            for key in ('over', 'footOver', 'onFoot', 'sideways'):
                 self.assertLessEqual(row[key], fit_check.TOLERANCE_PX, row)
 
     def test_continuations_preserve_text_steps_credits_and_are_repeatable(self):
@@ -90,6 +90,79 @@ class Pagination(unittest.TestCase):
             self.assertTrue(any(f'Heading-{i}</h2>' in p and f'Paragraph-{i} ' in p for p in pages))
         self.assertEqual(output.count('Rail text.'), 1)
         self.assert_fits()
+
+    def test_a_long_rail_does_not_push_its_neighbour_off_the_sheet(self):
+        rail = ''.join(f'<p>Rail-{i} ' + 'Invented words. ' * 12 + '</p>' for i in range(20))
+        main = ''.join(f'<p>Main-{i} ' + 'Invented words. ' * 40 + '</p>' for i in range(20))
+        path = self.write(f'<div class="frame"><aside class="rail">{rail}</aside>'
+                          f'<div class="stack">{main}</div></div><p>After both.</p>')
+        paginate.prepare(self.root)
+        output = path.read_text(encoding='utf-8')
+        pages = output.split('<section class="page')[1:]
+        self.assertGreater(len(pages), 1)
+        self.assertIn('Rail-0 ', pages[0])
+        self.assertIn('Main-0 ', pages[0])
+        for name in ('Rail', 'Main'):
+            at = [output.index(f'{name}-{i} ') for i in range(20)]
+            self.assertEqual(at, sorted(at))
+            self.assertTrue(all(output.count(f'{name}-{i} ') == 1 for i in range(20)))
+        self.assertGreater(output.index('After both.'), output.index('Rail-19 '))
+        self.assertNotIn('data-side', output)
+        self.assert_fits()
+
+    def test_the_last_line_of_a_section_is_not_left_alone_on_a_sheet(self):
+        # However far down the sheet the section starts, it never leaves one
+        # paragraph by itself on either side of the break.
+        for lead in range(14, 26):
+            before = ''.join(f'<p>Lead-{i} ' + 'Invented words. ' * 10 + '</p>'
+                             for i in range(lead))
+            cols = ''.join(f'<p>Col-{i} ' + 'Invented words. ' * 12 + '</p>' for i in range(6))
+            path = self.write(f'<div class="stack">{before}<div><h2 class="ttl">Section</h2>'
+                              f'<div class="cols">{cols}</div></div></div>')
+            paginate.prepare(self.root)
+            output = path.read_text(encoding='utf-8')
+            for page in output.split('<section class="page')[1:]:
+                here = sum(f'Col-{i} ' in page for i in range(6))
+                self.assertNotEqual(here, 1, f'{lead} paragraphs before the section')
+                self.assertEqual('Col-0 ' in page, 'Section</h2>' in page)
+
+    def handout(self, questions):
+        rail = '<div class="navy"><p class="verse">Invented verse.</p></div><div><p>Invented closing.</p></div>'
+        asked = ''.join(f'<div><h2 class="ttl">Part-{i} </h2><p>An invented question?</p>'
+                        '<div class="lines"><span></span><span class="more"></span></div></div>'
+                        for i in range(questions))
+        body = (sheet._frame('<p>Invented rail.</p>', '<p>Invented first page.</p>')
+                + '</div></section><section class="page"><div class="inner">'
+                + sheet._running_header('Test piece', 'Test date')
+                + sheet._frame(rail, asked, second=True))
+        return self.write(body, '07-test-student-handout.html')
+
+    def test_a_long_handout_sets_its_activities_side_by_side_to_keep_two_pages(self):
+        path = self.handout(16)
+        paginate.prepare(self.root)
+        output = path.read_text(encoding='utf-8')
+        self.assertEqual(output.count('<section class="page'), 2)
+        self.assertIn('abreast', output)
+        for i in range(16):
+            self.assertEqual(output.count(f'Part-{i} '), 1)
+        self.assert_fits()
+        self.assertEqual(fit_check.too_long(fit_check.measure(self.root)), [])
+
+    def test_a_handout_that_fits_keeps_its_rail(self):
+        path = self.handout(4)
+        paginate.prepare(self.root)
+        self.assertNotIn('abreast', path.read_text(encoding='utf-8'))
+
+    def test_a_handout_over_two_pages_fails_the_fit_check(self):
+        self.handout(60)
+        paginate.prepare(self.root)
+        self.assertEqual(len(fit_check.too_long(fit_check.measure(self.root))), 1)
+
+    def test_a_line_over_the_footer_fails_the_fit_check(self):
+        """It is inside the page box, so nothing else notices it."""
+        path = self.write('<p style="position:absolute;bottom:0.36in">Invented line.</p>')
+        rows = fit_check.measure(self.root)
+        self.assertGreater(rows[0]['onFoot'], fit_check.TOLERANCE_PX)
 
     def test_oversized_atomic_block_leaves_entire_directory_untouched(self):
         good = self.write('<p>Short invented example.</p>')

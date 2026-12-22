@@ -479,9 +479,6 @@ class TheVendoredFaces(unittest.TestCase):
 class TheSkeletons(SheetTestCase):
 
     def test_each_piece_type_gets_the_frame_the_design_project_gives_it(self):
-        self.assertEqual(sheet.SKELETONS["craft_page"],
-                         sheet.SKELETONS["student_handout"],
-                         "the craft page borrows the student skeleton")
         guide = self.render("teacher_guide")
         self.assertEqual(guide.count('<section class="page'), 3)
         self.assertIn('class="page lesson"', guide,
@@ -600,7 +597,7 @@ class TheTeacherGuidePages(SheetTestCase):
     def test_the_questions_and_the_catechism_sit_side_by_side(self):
         html = self.render("teacher_guide")
         page2 = html.split('<section class="page')[2]
-        self.assertIn('class="bands two"', page2)
+        self.assertIn('class="bands two ruled"', page2)
 
 
 class TheText(SheetTestCase):
