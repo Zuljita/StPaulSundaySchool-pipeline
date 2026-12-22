@@ -35,7 +35,7 @@ class InSession(unittest.TestCase):
                 mock.patch.object(approve, "check_lesson", lambda *a: []), \
                 mock.patch.object(approve, "summarize", lambda f: (errors, 0)), \
                 mock.patch.object(approve, "reviewer_roster", lambda: {"reviewers": [entry]}), \
-                mock.patch.object(approve, "record_review", lambda s, r: recorded.append(r)), \
+                mock.patch.object(approve, "record_review", lambda s, r, **k: recorded.append(r)), \
                 contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()):
             (Path(tmp) / SLUG).mkdir()
@@ -60,6 +60,11 @@ class InSession(unittest.TestCase):
             with self.subTest(words):
                 code, got = self.run_main("--words", words, "--shown", DIGEST[:12])
                 self.assertEqual((code, got), (1, []))
+
+    def test_a_page_is_approved_by_its_own_name(self):
+        slug = "invented-page"
+        self.assertTrue(approve.names_the_sunday("I approve the Invented Page.", slug, {}))
+        self.assertFalse(approve.names_the_sunday("I approve the page.", slug, {}))
 
     def test_text_changed_since_it_was_shown_is_not_approved(self):
         for shown in ("", "ab12", "ffffffffffff"):

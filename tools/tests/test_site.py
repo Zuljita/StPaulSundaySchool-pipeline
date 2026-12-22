@@ -1132,6 +1132,85 @@ class PublishGateTestCase(unittest.TestCase):
         self.assertIn("approval", str(e.exception).lower())
 
 
+OVERVIEW = {
+    "kind": "overview", "title": "Invented Overview", "subtitle": "A year",
+    "units": [{"title": "Unit 1 <b>", "sundays": [
+        {"date": "2026-01-04", "date_display": "January 4, 2026", "day": "Listed name",
+         "gospel": "Luke 1:1-4", "theme": "Listed theme"},
+        {"date": "2026-01-11", "date_display": "January 11, 2026", "day": "Not yet",
+         "gospel": "Luke 1:5-7", "note": "No class"}]}]}
+LEVELS = {
+    "kind": "levels", "title": "Invented Levels", "notices": ["An invented notice."],
+    "levels": [{"level": 1, "contents": "Something short", "reward": "A star",
+                "body": "### A part\n\n**A question?**\nAn <i>answer</i>."}]}
+
+
+class PageTestCase(unittest.TestCase):
+    """The pages that belong to no one Sunday, and the gate they pass."""
+
+    def setUp(self):
+        import publish_site
+        self.publish_site = publish_site
+        self.tmp = Path(tempfile.mkdtemp(prefix="stpaul-pages-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.dirs = dict(pages_dir=self.tmp / "pages", approvals_dir=self.tmp / "approvals",
+                         standards_dir=FIXTURE_STANDARDS)
+        for slug, page in (("a-levels", LEVELS), ("b-overview", OVERVIEW)):
+            (self.tmp / "pages" / slug).mkdir(parents=True)
+            (self.tmp / "pages" / slug / "page.yml").write_text(json.dumps(page), encoding="utf-8")
+
+    def approve(self, slug):
+        digest, _ = hashing.content_hash(self.tmp / "pages" / slug)
+        approval.record_review(
+            slug, approval.Review.new(reviewer="Bryan Wolfmueller", role="pastor",
+                                      decision=approval.APPROVED, content_sha256=digest),
+            content_dir=self.dirs["pages_dir"], approvals_dir=self.dirs["approvals_dir"],
+            standards_dir=FIXTURE_STANDARDS)
+
+    def test_only_an_approved_page_publishes_and_an_edit_withdraws_it(self):
+        ready, waiting = self.publish_site.approved_pages(**self.dirs)
+        self.assertEqual((ready, len(waiting)), ([], 2))
+        self.approve("a-levels")
+        self.approve("b-overview")
+        ready, waiting = self.publish_site.approved_pages(**self.dirs)
+        self.assertEqual([p["slug"] for p in ready], ["b-overview", "a-levels"])
+        f = self.tmp / "pages" / "a-levels" / "page.yml"
+        f.write_text(f.read_text(encoding="utf-8").replace("short", "long"), encoding="utf-8")
+        ready, waiting = self.publish_site.approved_pages(**self.dirs)
+        self.assertEqual([p["slug"] for p in ready], ["b-overview"])
+        self.assertEqual(waiting[0][0], "a-levels")
+
+    def test_staging_writes_the_pages_and_the_front_page_links_them(self):
+        from unittest.mock import patch
+        self.approve("a-levels")
+        pages, _ = self.publish_site.approved_pages(**self.dirs)
+        out = self.tmp / "staged"
+        with patch.object(self.publish_site, "as_of_date", return_value=_dt.date(2026, 1, 4)):
+            self.publish_site.stage([], out, pages)
+        self.assertIn("An invented notice.", (out / "a-levels" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn('href="/a-levels/"', (out / "index.html").read_text(encoding="utf-8"))
+        self.assertIn('"/a-levels/"', (out / "sw.js").read_text(encoding="utf-8"))
+
+    def test_the_overview_links_only_what_is_published(self):
+        entry = {"slug": SLUG, "date": "2026-01-04", "liturgical_day": "Lesson name",
+                 "gospel": "Luke 1:1-4", "theme": "Lesson theme"}
+        html = site.render_page(OVERVIEW, "f" * 64, published=[entry])
+        self.assertIn(f'href="/{SLUG}/">Lesson name</a>', html)
+        self.assertIn("Lesson theme", html)
+        self.assertNotIn("Listed", html)
+        self.assertIn('<span class="day">Not yet</span>', html)
+        self.assertIn("No class", html)
+        self.assertIn("Unit 1 &lt;b&gt;", html)
+
+    def test_levels_open_without_script_and_escape_their_text(self):
+        html = site.render_page(LEVELS, "f" * 64)
+        self.assertIn("<details", html)
+        self.assertIn("Reward: A star", html)
+        self.assertIn("<strong>A question?</strong><br>An &lt;i&gt;answer", html)
+        self.assertEqual(html.count("<script"), 1)
+        self.assertIn("f" * 64, html)
+
+
 if __name__ == "__main__":
     unittest.main()
 
