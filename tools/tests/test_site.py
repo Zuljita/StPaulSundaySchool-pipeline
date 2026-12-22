@@ -1211,6 +1211,48 @@ class PageTestCase(unittest.TestCase):
         self.assertIn("f" * 64, html)
 
 
+class PictureTestCase(unittest.TestCase):
+    """A picture on paper is a picture on the site, from the same file."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="stpaul-picture-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.content, self.digest = build_lesson(self.tmp)
+        d = self.content / SLUG
+        (d / "pieces" / "14-teaching-picture.md").write_text(
+            PIECE.replace("family-take-home", "teaching-picture")
+            .replace("family_take_home", "teaching_picture").replace("order: 1", "order: 14"),
+            encoding="utf-8")
+        with (d / "lesson.yml").open("a", encoding="utf-8") as f:
+            f.write('art:\n  source: "art/plate.webp"\n  plate_title: "Invented <Plate>"\n'
+                    'craft_art:\n  source: "art/craft.svg"\n  piece: prek-teacher-guide\n')
+
+    def pages(self):
+        lesson = load_lesson(SLUG, content_dir=self.content)
+        return (site.render_sunday(lesson, self.digest),
+                {p.id: site.render_piece(lesson, p, self.digest) for p in lesson.pieces}, lesson)
+
+    def test_each_picture_is_shown_from_the_file_the_build_writes(self):
+        art = self.content / SLUG / "art"
+        art.mkdir()
+        (art / "plate.webp").write_bytes(b"invented")
+        (art / "craft.svg").write_bytes(b"<svg/>")
+        sunday, pieces, lesson = self.pages()
+        plate = f"/handouts/{SLUG}/{sheet.ASSET_DIR}/art/plate.webp"
+        self.assertIn(f'src="{plate}" alt="Invented &lt;Plate&gt;"', sunday)
+        self.assertIn('<a href="/%s/pieces/14-teaching-picture.html"><img' % SLUG, sunday)
+        self.assertIn(f'<a href="{plate}"><img src="{plate}"', pieces["teaching-picture"])
+        self.assertIn("art/craft.svg", pieces["prek-teacher-guide"])
+        self.assertNotIn("<img src=\"/", pieces["family-take-home"])
+        written = sheet.write_assets(self.tmp / "handouts", lesson)
+        self.assertTrue(any(w.as_posix().endswith(f"{sheet.ASSET_DIR}/art/plate.webp") for w in written))
+
+    def test_a_picture_not_on_file_leaves_no_broken_image(self):
+        sunday, pieces, _ = self.pages()
+        for html in (sunday, *pieces.values()):
+            self.assertNotIn("<figure", html)
+
+
 if __name__ == "__main__":
     unittest.main()
 

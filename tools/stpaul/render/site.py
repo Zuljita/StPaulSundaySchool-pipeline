@@ -46,6 +46,7 @@ from ..model import Lesson, Piece
 from .appexport import LEVEL_HEADINGS, LEVEL_ORDER
 from .blocks import blocks, lines, table_rows
 from .handoff import LEVEL_LABELS, PIECE_LABELS, intro, piece_heading
+from .sheet import ASSET_DIR, _plate_file
 
 # Inline emphasis, matched the same way sheet.py matches it.
 INLINE = re.compile(r"(\*\*.+?\*\*|\*.+?\*)")
@@ -53,6 +54,11 @@ INLINE = re.compile(r"(\*\*.+?\*\*|\*.+?\*)")
 # Where the printable handouts live once published. The site links to
 # them; it does not carry them.
 HANDOUT_ROOT = "/handouts"
+
+# The captions under a piece's picture. The site's words, not the
+# lesson's, and named here so fidelity.py can know them as such.
+PICTURE_CAPTION = "Tap the picture to see it full size."
+COLORING_CAPTION = "The coloring sheet. The PDF prints it full page."
 
 # design_standards/CLAUDE.md, Palette. Navy is the launcher and browser
 # chrome colour; paper is what a page is painted on before the CSS lands.
@@ -110,6 +116,10 @@ STYLESHEET = """\
      to stop an unapproved proof being handed out. */
   --draft-bg: #a81818;
   --draft-ink: #ffffff;
+
+  /* Behind a picture, in both palettes: a line drawing is black ink on
+     no background, and vanishes on a dark page. */
+  --picture-ground: #ffffff;
 
   --font-display: "Instrument Serif", Georgia, serif;
   --font-body: "Source Serif 4", Georgia, serif;
@@ -240,6 +250,15 @@ blockquote.scripture p:last-child { margin-bottom: 0; }
 
 ul { margin: 0 0 1rem; padding-left: 1.2rem; max-width: var(--measure); }
 li { margin-bottom: 0.35rem; }
+
+/* --- pictures ----------------------------------------------------- */
+
+.picture { margin: 1.5rem 0; }
+.picture img { display: block; max-width: 100%; height: auto; background: var(--picture-ground); }
+/* On the Sunday page the picture introduces the lesson; it does not
+   push the reading off the screen. */
+.picture.small img { max-height: 24rem; width: auto; }
+.picture figcaption { font-size: 0.8125rem; color: var(--ink-muted); margin-top: 0.4rem; }
 
 /* --- the Sunday page --------------------------------------------- */
 
@@ -759,6 +778,30 @@ def _level_filter(groups: list[tuple[str, str, list[Piece]]]) -> list[str]:
             "</nav>"]
 
 
+def _picture(lesson: Lesson, key: str, alt: str, caption: str, *,
+             href: str | None = None, small: bool = False) -> list[str]:
+    """A picture filed beside the lesson, the same file the sheets print.
+
+    It is served from the handouts, where the build already put it. Without
+    `href` it opens by itself, full size, to show a class on a screen.
+    Nothing is drawn when the lesson has no picture on file.
+    """
+    plate = _plate_file(lesson, key)
+    if plate is None:
+        return []
+    src = f"{HANDOUT_ROOT}/{lesson.slug}/{ASSET_DIR}/art/{plate.name}"
+    return [f'<figure class="picture{" small" if small else ""}">',
+            f'<a href="{_esc(href or src)}"><img src="{_esc(src)}" alt="{_esc(alt)}"></a>',
+            f"<figcaption>{_esc(caption)}</figcaption>",
+            "</figure>"]
+
+
+def _plate_title(lesson: Lesson) -> str:
+    art = lesson.meta.get("art")
+    title = art.get("plate_title") if isinstance(art, dict) else None
+    return str(title or "The picture for this Sunday")
+
+
 def render_piece(lesson: Lesson, piece: Piece, source_hash: str,
                  *, draft: bool = False) -> str:
     m = lesson.meta
@@ -783,6 +826,14 @@ def render_piece(lesson: Lesson, piece: Piece, source_hash: str,
 
     for text in intro(lesson, piece):
         body.append(f"<p>{_paragraph(text)}</p>")
+
+    if piece.type == "teaching_picture":
+        body += _picture(lesson, "art", _plate_title(lesson),
+                         PICTURE_CAPTION)
+    craft = m.get("craft_art")
+    if isinstance(craft, dict) and craft.get("piece") == piece.id:
+        body += _picture(lesson, "craft_art", "Coloring sheet",
+                         COLORING_CAPTION)
 
     for section in piece.sections:
         body.append(f'<h2 class="section">{_esc(section.heading)}</h2>')
@@ -818,6 +869,11 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
 
     if m.get("theme"):
         body.append(f'<p class="theme">{_inline(str(m["theme"]))}</p>')
+
+    lookers = [p for p in lesson.pieces if p.type == "teaching_picture"]
+    body += _picture(
+        lesson, "art", _plate_title(lesson), _plate_title(lesson), small=True,
+        href=f"/{lesson.slug}/pieces/{piece_filename(lookers[0])}" if lookers else None)
 
     if m.get("gospel_text"):
         label = f"The Text ({m['translation']})" if m.get("translation") else "The Text"
