@@ -52,7 +52,7 @@ from stpaul.approval import verify
 from stpaul.hashing import content_hash
 from stpaul.model import (APPROVALS_DIR, CONTENT_DIR, DATA_ROOT, DIST_DIR,
                           PAGE_APPROVALS_DIR, PAGES_DIR, REPO_ROOT, STANDARDS_DIR)
-from stpaul.render.site import (REGISTER_SW, STYLESHEET, render_manifest,
+from stpaul.render.site import (REGISTER_SW, STYLESHEET, STYLESHEET_URL, render_manifest,
                                render_navigation, render_page, render_service_worker)
 
 DEFAULT_OUT = DATA_ROOT / "dist-site"
@@ -247,7 +247,8 @@ def _precache(cands: list[dict], pages: list[dict] = ()) -> list[str]:
         "/past/",
         "/future/",
         "/reference/",
-        "/assets/site.css",
+        STYLESHEET_URL,
+        "/assets/logo.png",
         "/manifest.webmanifest",
         "/assets/icon-192.png",
         "/assets/icon-512.png",
