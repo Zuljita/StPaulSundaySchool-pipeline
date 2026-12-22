@@ -346,11 +346,13 @@ class SiteRenderTestCase(unittest.TestCase):
 
     def test_every_page_but_home_opens_with_the_way_home(self):
         nav = self.navigation()
+        self.assertIn('<h1 class="name">Sunday School</h1>', nav[""])
         self.assertNotIn('class="homebar"', nav.pop(""))
         for html in (*(h for n, h in self.written().items() if n.endswith(".html")),
                      *nav.values()):
             body = html[html.index("<body>"):]
             self.assertLess(body.index('class="homebar"'), body.index("<header"))
+            self.assertIn('<p class="name">Sunday School</p>', body)
             self.assertIn('<a href="/" aria-label="Home"><svg width="20" height="20"', body)
 
     def test_a_page_never_meets_a_stylesheet_it_was_not_built_with(self):
