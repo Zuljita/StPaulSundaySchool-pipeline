@@ -177,11 +177,11 @@ a:focus-visible, summary:focus-visible, button:focus-visible {
 .bar > div {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: clamp(0.5rem, 2.4vw, 0.875rem);
   max-width: 46rem;
   min-height: 4rem;
   margin: 0 auto;
-  padding: 0.5rem 1.25rem;
+  padding: 0.5rem 1rem;
 }
 .homebar a {
   display: flex;
@@ -196,7 +196,19 @@ a:focus-visible, summary:focus-visible, button:focus-visible {
 .homebar a:hover { background: var(--control); }
 .homebar svg { fill: none; stroke: currentColor; stroke-width: 1.5;
   stroke-linecap: round; stroke-linejoin: round; }
-.bar .logo img { display: block; height: 2rem; width: auto; }
+/* The logo and the name share one line down to the narrowest phone. The
+   standard's smallest horizontal logo is 120px wide. */
+.bar .logo img { display: block; width: clamp(120px, 38vw, 226px); height: auto; }
+.bar .name {
+  margin: 0;
+  padding-left: clamp(0.5rem, 2.4vw, 0.875rem);
+  border-left: 1px solid var(--ink-muted);
+  font-family: var(--font-display);
+  font-size: clamp(0.875rem, 4.5vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
 
 /* --- headers ------------------------------------------------------ */
 
@@ -646,7 +658,11 @@ def _shell(title: str, header: list[str], body: list[str], *, draft: bool,
         "</head>",
         "<body>",
         *banner,
-        f'<div class="bar"><div>{HOME_BAR if home else ""}{LOGO}</div></div>',
+        # The logo says St. Paul; this says what the app is. It is the home
+        # screen's own heading, and elsewhere the page has one already.
+        f'<div class="bar"><div>{HOME_BAR if home else ""}{LOGO}'
+        + ('<p class="name">Sunday School</p>' if home else '<h1 class="name">Sunday School</h1>')
+        + "</div></div>",
         *header,
         '<div class="wrap">',
         *body,
