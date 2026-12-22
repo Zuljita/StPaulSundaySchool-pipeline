@@ -46,7 +46,7 @@ class Pagination(unittest.TestCase):
         self.assertTrue(rows)
         for row in rows:
             self.assertNotIn('error', row)
-            for key in ('over', 'footOver', 'sideways'):
+            for key in ('over', 'footOver', 'onFoot', 'sideways'):
                 self.assertLessEqual(row[key], fit_check.TOLERANCE_PX, row)
 
     def test_continuations_preserve_text_steps_credits_and_are_repeatable(self):
@@ -90,6 +90,31 @@ class Pagination(unittest.TestCase):
             self.assertTrue(any(f'Heading-{i}</h2>' in p and f'Paragraph-{i} ' in p for p in pages))
         self.assertEqual(output.count('Rail text.'), 1)
         self.assert_fits()
+
+    def test_a_long_rail_does_not_push_its_neighbour_off_the_sheet(self):
+        rail = ''.join(f'<p>Rail-{i} ' + 'Invented words. ' * 12 + '</p>' for i in range(20))
+        main = ''.join(f'<p>Main-{i} ' + 'Invented words. ' * 40 + '</p>' for i in range(20))
+        path = self.write(f'<div class="frame"><aside class="rail">{rail}</aside>'
+                          f'<div class="stack">{main}</div></div><p>After both.</p>')
+        paginate.prepare(self.root)
+        output = path.read_text(encoding='utf-8')
+        pages = output.split('<section class="page')[1:]
+        self.assertGreater(len(pages), 1)
+        self.assertIn('Rail-0 ', pages[0])
+        self.assertIn('Main-0 ', pages[0])
+        for name in ('Rail', 'Main'):
+            at = [output.index(f'{name}-{i} ') for i in range(20)]
+            self.assertEqual(at, sorted(at))
+            self.assertTrue(all(output.count(f'{name}-{i} ') == 1 for i in range(20)))
+        self.assertGreater(output.index('After both.'), output.index('Rail-19 '))
+        self.assertNotIn('data-side', output)
+        self.assert_fits()
+
+    def test_a_line_over_the_footer_fails_the_fit_check(self):
+        """It is inside the page box, so nothing else notices it."""
+        path = self.write('<p style="position:absolute;bottom:0.36in">Invented line.</p>')
+        rows = fit_check.measure(self.root)
+        self.assertGreater(rows[0]['onFoot'], fit_check.TOLERANCE_PX)
 
     def test_oversized_atomic_block_leaves_entire_directory_untouched(self):
         good = self.write('<p>Short invented example.</p>')

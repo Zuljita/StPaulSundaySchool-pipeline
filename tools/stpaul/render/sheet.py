@@ -239,7 +239,7 @@ def _table(text: str) -> str:
         for r in rows) + "</table>"
 
 
-def _paragraphs(body: str, *, cls: str = "") -> str:
+def _paragraphs(body: str, *, cls: str = "", ticks: bool = False) -> str:
     """A section body as flowing print blocks, sharing the one parser.
 
     `blocks()` is the single reading of a section body. Print and the app
@@ -253,9 +253,12 @@ def _paragraphs(body: str, *, cls: str = "") -> str:
 
     def flush() -> None:
         if items:
+            # A box to tick is for what a teacher gathers. Any other list
+            # is a list.
+            mark = ('<span class="tick"></span>' if ticks
+                    else '<span class="dot">\u2022</span>')
             out.append('<ul class="ticks">' + "".join(
-                f'<li><span class="tick"></span><span>{i}</span></li>' for i in items
-            ) + "</ul>")
+                f"<li>{mark}<span>{i}</span></li>" for i in items) + "</ul>")
             items.clear()
 
     found = [(k, t) for k, t in blocks(body) if k != "rule"]
@@ -277,7 +280,8 @@ def _paragraphs(body: str, *, cls: str = "") -> str:
             out.append(_lines(2 if len(typed) == 1 and len(text) >= 45 else len(typed)))
         elif (re.fullmatch(r"\*\*[^*]+\*\*", text.strip())
               and i + 1 < len(found) and found[i + 1][0] == "bullet"):
-            out.append(f'<h3 class="lbl">{_inline(text.strip().strip("*"))}</h3>')
+            out.append(f'<h3 class="lbl">{_inline(text.strip().strip("*").rstrip("."))}</h3>')
+            ticks = True
         else:
             out.append(_copy(text, attr=attr) if attr else _set(text))
     flush()
@@ -364,6 +368,7 @@ strong { font-weight: var(--weight-strong); }
   color: var(--text-label);
   margin: 0 0 5px;
 }
+.rail p + .lbl { margin-top: var(--stack-md); }
 .lbl.sm { font-size: var(--size-meta); }
 .lbl.on-solid { color: var(--on-solid-label); }
 .lbl.law { color: var(--rule-law); }
@@ -511,8 +516,9 @@ strong { font-weight: var(--weight-strong); }
   column-rule: var(--rule-hair) solid var(--border-hairline-soft);
 }
 .stack .cols > * { margin: 0 0 var(--stack-xs); }
-.cols .qa, .cols li { break-inside: avoid; }
+.cols .qa, .cols li, .cols .stanza, .cols .said, .cols .tint { break-inside: avoid; }
 .cols .lead { break-after: avoid; }
+.stack .cols p.lead { margin-bottom: 1px; }
 .cols p { orphans: 2; widows: 2; }
 
 /* A question, in the display face, with its answer under it. */
@@ -549,6 +555,7 @@ strong { font-weight: var(--weight-strong); }
 .stack p.say { font-family: var(--font-display); font-size: var(--size-quote); line-height: var(--lh-quote); color: var(--text-display); }
 .stack p + p.say { margin-top: var(--stack-sm); }
 .say .cue { font-family: var(--font-body); font-size: var(--size-scripture-sm); color: var(--text-meta); }
+.stack .tint p + p.say { margin-top: 0; }
 .tint p.say { font-family: var(--font-body); font-size: var(--size-body-sm); color: var(--text-body); line-height: var(--lh-body-tight); }
 
 /* The stanza: its number in the margin, a turned line set in. */
@@ -566,6 +573,9 @@ strong { font-weight: var(--weight-strong); }
 .page.tight .inner { padding: var(--lesson-pad-top) var(--page-pad-side) var(--lesson-pad-foot); }
 .page.tight, .page.tight .step .what p, .page.tight .rail p, .page.tight .quote { line-height: var(--lh-body-tight); }
 .page.tight .masthead, .page.tight .theme { margin-bottom: var(--stack-xs); }
+.page.tight .lines .more { display: none; }
+.page.tight .lines { margin-bottom: var(--stack-xs); }
+.page.tight .lines span { height: calc(var(--writing-height) + var(--stack-sm)); }
 .page.tight .stack-lg, .page.tight .stack { row-gap: var(--stack-sm); }
 
 .quote { font-size: var(--size-scripture); line-height: var(--lh-scripture); }
@@ -597,8 +607,8 @@ strong { font-weight: var(--weight-strong); }
    Measured: a student handout ran 139px wide before this. */
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .pair > div { padding-top: 7px; }
-.pair .law { border-top: var(--rule-heavy) solid var(--rule-law); }
-.pair .gospel { border-top: var(--rule-heavy) solid var(--rule-gospel); }
+.pair > .law { border-top: var(--rule-heavy) solid var(--rule-law); }
+.pair > .gospel { border-top: var(--rule-heavy) solid var(--rule-gospel); }
 .stack .pair p { font-size: var(--size-body-sm); line-height: var(--lh-scripture); }
 
 .tint {
@@ -656,7 +666,7 @@ strong { font-weight: var(--weight-strong); }
   text-transform: uppercase;
   color: var(--text-label);
 }
-.step .what p { font-size: var(--size-body-lead); margin: 0; line-height: var(--lh-body-tight); }
+.step .what p { font-size: var(--size-body-lead); line-height: var(--lh-body-tight); }
 .step .what > * + * { margin-top: 6px; }
 
 /* The design system sets its checkbox and season marker in two Unicode
@@ -680,6 +690,7 @@ strong { font-weight: var(--weight-strong); }
   border: 1px solid var(--checkbox);
   transform: translateY(-1px);
 }
+.dot { flex: none; color: var(--text-label); }
 .season-mark {
   display: inline-block;
   width: 7px;
@@ -708,7 +719,7 @@ strong { font-weight: var(--weight-strong); }
 }
 
 .bands { display: grid; gap: var(--stack-lg); }
-.bands.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bands.two { column-gap: var(--grid-gutter); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bands.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .bands > * { min-width: 0; }
 .bands.ruled { gap: 0; }
@@ -999,7 +1010,10 @@ def _number_verses(text: str, reference: str) -> str:
 
 
 def _lines(count: int) -> str:
-    return '<div class="lines">' + "<span></span>" * count + "</div>"
+    # The second line of a pair is a courtesy the layout pass may take back
+    # when it is all that sends a handout onto another sheet.
+    more = '<span class="more"></span>' if count == 2 else "<span></span>" * (count - 1)
+    return f'<div class="lines"><span></span>{more}</div>'
 
 
 def _footer(left: str, right: str, credit: list[str] | None = None) -> str:
@@ -1077,7 +1091,10 @@ def _credits(lesson: Lesson, piece: Piece, section: Section | None) -> list[str]
     """
     out = []
     notice = _notice(lesson, piece)
-    if notice:
+    # A handout's notice is the mark "(ESV)" itself, which already stands
+    # beside every quotation on it. It is not repeated alone at the foot.
+    marked = any(notice.strip("() ") in s.body for s in piece.sections)
+    if notice and not (len(notice.split()) == 1 and marked):
         out.append(notice)
     if section is not None:
         for kind, block in blocks(section.body):
@@ -1172,7 +1189,8 @@ def _block(section: Section | None, *, cls: str = "", rail: bool = False,
         return ""
     heading = _esc(section.heading)
     head = _section_label(heading) if rail or fine else _title_line(heading)
-    body = _paragraphs(section.body, cls=cls)
+    body = _paragraphs(section.body, cls=cls,
+                       ticks=_normalize_heading(section.heading) == "what you need")
     if cols and len([1 for k, _ in blocks(section.body) if k == "body"]) > 1:
         body = f'<div class="cols">{body}</div>'
     return f'<div{" class=" + chr(34) + "fine" + chr(34) if fine else ""}>{head}{body}</div>'
@@ -1441,8 +1459,8 @@ def _rail_artwork(lesson: Lesson) -> str:
 # "The Law:" or "The Law." opening a paragraph. The convention holds on
 # every teacher's guide and on the nursery notes, and it is the only thing
 # that tells the two halves apart without reading them.
-_LAW_LEAD = re.compile(r"^\s*The\s+Law\s*[:.]\s*", re.I)
-_GOSPEL_LEAD = re.compile(r"^\s*The\s+Gospel\s*[:.]\s*", re.I)
+_LAW_LEAD = re.compile(r"^\s*(?:\*\*)?The\s+Law\s*[:.](?:\*\*)?\s*", re.I)
+_GOSPEL_LEAD = re.compile(r"^\s*(?:\*\*)?The\s+Gospel\s*[:.](?:\*\*)?\s*", re.I)
 
 
 def _pair_from(lesson: Lesson, section: Section | None) -> str:
@@ -1662,7 +1680,7 @@ def _beside(level: str, name: str, after: str) -> bool:
         pairs.add(("what does the text say", "what does this mean"))
     if level == "pre_k":
         pairs.add(("what children ask", "memory work hymn"))
-    clean = lambda t: " ".join(re.findall(r"[a-z]+", t.lower()))
+    clean = lambda t: " ".join(w for w in re.findall(r"[a-z]+", t.lower()) if w != "and")
     return (clean(name), clean(after)) in pairs
 
 
@@ -1938,7 +1956,7 @@ def _family_take_home(lesson: Lesson, piece: Piece, pool: Pool, *,
     if question:
         found = [t for k, t in blocks(question.body) if k != "rule"]
         asked = (f"<div>{_section_label(_esc(question.heading))}"
-                 + (f'<p class="ttl">{_broken(found[0])}</p>' if found else "")
+                 + (f'<h3 class="ttl">{_broken(found[0])}</h3>' if found else "")
                  + "".join(_set(t) for t in found[1:]) + "</div>")
     body2 = (_band(asked + _prayer(prayer), _block(catechism, fine=True))
              + _band(_block(hymn, rail=True), _block(study, rail=True)) + _flow(rest))
