@@ -64,10 +64,10 @@ PDF_LABEL = "Download the PDF"
 PICTURE_CAPTION = "Tap the picture to see it full size."
 COLORING_CAPTION = "The coloring sheet. The PDF prints it full page."
 
-# design_standards/CLAUDE.md, Palette. Navy is the launcher and browser
+# St. Paul Brand Standards. Navy is the launcher and browser
 # chrome colour; paper is what a page is painted on before the CSS lands.
-THEME_COLOR = "002664"
-BACKGROUND_COLOR = "fbfaf6"
+THEME_COLOR = "00255b"
+BACKGROUND_COLOR = "fcf8f1"
 
 # The piece list's own id, and the key the catch-all group files under.
 # Both are anchors a teacher may bookmark, so they are constants rather
@@ -77,333 +77,337 @@ OTHER_LEVEL = "other"
 
 APP_NAME = "St. Paul Sunday School"
 APP_SHORT_NAME = "Sunday School"
-TAGLINE = "This week's lesson, and the ones around it."
 
 
 # ---------------------------------------------------------------------
 # The stylesheet
 #
-# The look of the Base44 app this site replaces, at Pastor Wolfmueller's
-# request (2026-12-22): a navy header with the church logo, white cards on
-# a warm page, navy buttons, Montserrat over Lora. It has one palette, as
-# that app does, so every reader sees the same thing. One stylesheet,
-# served once and cached, rather than a copy inlined into every page.
+# The St. Paul Brand Standards, as Pastor Wolfmueller chose for the app on
+# 2026-12-22: Parchment by day and Nocturne in dark mode, Playfair Display
+# over Inter, the charcoal panel with its apricot title, soft tiles. The
+# printed handouts keep design_standards/; only the site changed. The
+# arrangement is still that of the Base44 app this site replaces. One
+# stylesheet, served once and cached, rather than a copy in every page.
 # ---------------------------------------------------------------------
 
 STYLESHEET = """\
-@import url("https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400\
-&family=Montserrat:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400\
+&family=Playfair+Display:ital,wght@0,500;0,700;0,800;1,500&display=swap");
 
 :root {
-  color-scheme: light;
+  /* Both themes are real, so say so: this paints the canvas before the
+     CSS lands and styles the scrollbars. */
+  color-scheme: light dark;
 
-  --navy: #002664;
-  --blue: #2b65b5;
-  --on-navy: #ffffff;
-  --on-navy-soft: #ccd4e0;
-  --red: #a81818;
-  --ink: #2a2a24;
-  --ink-muted: #66665e;
-  --paper: #fbfaf6;
-  --card: #ffffff;
-  --logo-ground: #e8e3d9;
-  --tint: #eef3fa;
-  --hairline: #e8e3d9;
-  --draft-bg: #a81818;
+  /* Parchment. */
+  --surface: #fcf8f1;
+  --raised: #f4ede2;
+  --control: #eae4d9;
+  --on-control: #1c242f;
+  --panel: #252525;
+  --on-panel: #f3ece0;
+  --apricot: #efab66;
+  --ink: #1c242f;
+  --ink-muted: #51565b;
+  --hairline: #eae4d9;
+  --brand: #00255b;
+  --on-brand: #fcf8f1;
+  --crimson: #a51717;
+  --glow: transparent;
+  --draft-bg: #a51717;
   --draft-ink: #ffffff;
 
-  /* A line drawing is black ink on no background. */
+  /* A line drawing is black ink on no background, in both themes. */
   --picture-ground: #ffffff;
 
-  --font-body: "Lora", Georgia, serif;
-  --font-label: "Montserrat", system-ui, sans-serif;
+  --font-display: "Playfair Display", "Didot", Georgia, serif;
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --measure: 38rem;
+}
 
-  --measure: 36rem;
-  --track-label: 0.12em;
+@media (prefers-color-scheme: dark) {
+  /* Nocturne. */
+  :root:not([data-theme="light"]) {
+    --surface: #03060e;
+    --raised: #151e2b;
+    --control: #314259;
+    --on-control: #ffffff;
+    --panel: #252018;
+    --ink: #f3ece0;
+    --ink-muted: #cdc2ae;
+    --hairline: #314259;
+    --brand: #e2ce6d;
+    --on-brand: #03060e;
+    --crimson: #ff9a8f;
+    --glow: rgba(239, 171, 102, 0.18);
+  }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* The bar stays put, so a jump down the page lands below it. */
+html { scroll-padding-top: 5rem; }
+
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--surface);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 1rem;
-  line-height: 1.6;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
 
-.wrap { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+a { color: var(--brand); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--ink); }
+a:focus-visible, summary:focus-visible, button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
 
-a { color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: 2px; }
-a:hover { color: var(--navy); }
+.wrap, .masthead { max-width: 46rem; margin: 0 auto; padding-inline: 1rem; }
+.wrap { padding-bottom: 4rem; }
 
-/* --- header ------------------------------------------------------ */
+/* --- the bar ------------------------------------------------------ */
 
-/* The way home, in the upper left corner of every page but home itself,
-   and it stays there as the page scrolls. */
-html { scroll-padding-top: 3.25rem; }
-.homebar { position: sticky; top: 0; z-index: 1; background: var(--navy); }
+/* The way home at the upper left of every page but home itself, then the
+   logo. It stays there as the page scrolls. */
+.bar { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.bar > div {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  max-width: 46rem;
+  min-height: 4rem;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem;
+}
 .homebar a {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 2.75rem;
   height: 2.75rem;
-  margin-left: 0.5rem;
-  color: var(--on-navy);
+  color: var(--ink);
+  background: var(--raised);
+  border-radius: 10px;
 }
-.homebar a:hover, .homebar a:focus-visible { color: var(--on-navy-soft); }
-.homebar svg { fill: none; stroke: currentColor; stroke-width: 2;
+.homebar a:hover { background: var(--control); }
+.homebar svg { fill: none; stroke: currentColor; stroke-width: 1.5;
   stroke-linecap: round; stroke-linejoin: round; }
+.bar .logo img { display: block; height: 2rem; width: auto; }
 
-.masthead { background: var(--navy); color: var(--on-navy); }
-.masthead > * { max-width: 42rem; margin-inline: auto; padding-inline: 1.25rem; }
+/* --- headers ------------------------------------------------------ */
+
+h1, h2, .display { font-family: var(--font-display); }
+
 .masthead h1 {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 1.375rem;
-  line-height: 1.3;
-  margin-block: 0;
-  padding-top: 0.25rem;
+  font-weight: 800;
+  font-size: clamp(2.75rem, 9vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin: 0.75rem 0.25rem 1.25rem;
 }
-.homebar + .masthead h1:first-child { padding-top: 0; }
-.masthead .sub {
-  font-style: italic;
-  font-size: 0.9375rem;
-  color: var(--on-navy-soft);
-  margin-block: 0.25rem 0;
-}
-.masthead > :last-child { padding-bottom: 1.25rem; }
-.masthead .strip {
-  max-width: none;
-  background: var(--blue);
-  margin-block: 1rem 0;
-  padding: 0.5rem 0;
-}
-.masthead .strip span {
+.masthead .sub { margin: -0.75rem 0.25rem 1.5rem; font-size: 1.125rem; color: var(--ink-muted); }
+
+/* The charcoal panel: inset from the edge, never full bleed. */
+.panel {
   display: block;
-  max-width: 42rem;
-  margin: 0 auto;
-  padding-inline: 1.25rem;
-  font-family: var(--font-label);
-  font-size: 0.6875rem;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
+  background: var(--panel);
+  color: var(--on-panel);
+  border-radius: 24px;
+  padding: 1.5rem 1.5rem 1.625rem;
+  margin: 0.25rem 0 1rem;
+  text-decoration: none;
+  box-shadow: 0 0 80px var(--glow);
 }
-.masthead .line { font-style: italic; font-size: 0.9375rem; margin-block: 0; padding-block: 0.7rem; }
-.masthead > .line:last-child { padding-bottom: 0.7rem; }
-.masthead .logo { padding-top: 1.5rem; text-align: center; margin-bottom: 0.75rem; }
-.homebar + .masthead .logo { padding-top: 0; }
-.masthead .logo img {
-  display: inline-block;
-  width: 12rem;
-  height: auto;
-  padding: 1rem;
-  background: var(--logo-ground);
-  border-radius: 6px;
+.panel .eyebrow { display: block; font-weight: 700; font-size: 0.9375rem; line-height: 1.3;
+  text-transform: uppercase; margin: 0; }
+.panel .title, .masthead .panel h1 {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.125rem, 8vw, 3.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  color: var(--apricot);
+  margin: 0.6rem 0 0;
 }
-.masthead.centered { text-align: center; }
+.panel .about { display: block; margin: 0.8rem 0 0; }
+.panel .piece { display: block; margin: 0.8rem 0 0; font-family: var(--font-display);
+  font-style: italic; font-weight: 500; font-size: 1.375rem; line-height: 1.25; }
+.panel .piece + .about { margin-top: 0.35rem; }
 
-.meta {
-  font-family: var(--font-label);
-  font-size: 0.6875rem;
-  letter-spacing: 0.05em;
+/* On the home screen the panel is the big button for the current lesson. */
+a.panel { padding: 1.75rem 1.5rem 1.875rem; }
+a.panel .title { font-size: clamp(2.75rem, 11vw, 4rem); line-height: 1; }
+a.panel .about { font-size: 1.125rem; line-height: 1.5; margin-top: 1.125rem; }
+a.panel .piece { margin-top: 0.35rem; }
+a.panel .btn { margin-top: 1.5rem; }
+a.panel:hover { color: var(--on-panel); }
+
+.btn, .package a, .install {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.75rem 1.5rem;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-align: center;
   text-transform: uppercase;
-  color: var(--blue);
-  margin: 0;
+  text-decoration: none;
+  color: var(--on-control);
+  background: var(--control);
+  border: 0;
+  border-radius: 10px;
+}
+.package a { display: flex; color: var(--on-brand); background: var(--brand); }
+.package a:hover { color: var(--on-brand); text-decoration: underline; }
+.package { margin: 0 0 0.75rem; max-width: none; }
+.package .note { display: block; font-size: 0.8125rem; color: var(--ink-muted);
+  margin-top: 0.4rem; text-align: center; }
+
+/* --- navigation tiles --------------------------------------------- */
+
+.program { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.program a {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--raised);
+  border-radius: 10px;
+  padding: 1rem 0.5rem 1.25rem;
+}
+.program a.wide, .program a:last-child { grid-column: 1 / -1; }
+.program a:hover { background: var(--control); }
+.program a::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 9px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
 }
 
-/* --- cards ------------------------------------------------------- */
+/* --- cards -------------------------------------------------------- */
 
 .card {
   display: block;
-  background: var(--card);
-  border: 1px solid var(--hairline);
-  border-radius: 6px;
-  padding: 1rem 1.1rem;
-  margin: 0 0 1rem;
+  background: var(--raised);
   color: var(--ink);
+  border-radius: 24px;
+  padding: 1.25rem 1.5rem;
+  margin: 0 0 0.75rem;
   text-decoration: none;
 }
-.card > :last-child { margin-bottom: 0; }
-a.card:hover, a.card:focus-visible { border-color: var(--blue); color: var(--ink); }
+a.card:hover { background: var(--control); }
 .card .top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
-.card .date { font-family: var(--font-label); font-size: 0.9375rem; font-weight: 700; color: var(--navy); }
-.card .open {
-  font-family: var(--font-label);
-  font-size: 0.6875rem;
-  text-transform: uppercase;
-  color: var(--blue);
-}
+.card .date, .card .open { font-size: 0.8125rem; line-height: 1.4; color: var(--ink-muted); }
+.card .open { font-weight: 600; color: var(--brand); }
 .card .day {
   display: block;
-  font-family: var(--font-label);
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--blue);
-  margin-top: 0.3rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.625rem;
+  line-height: 1.2;
+  color: var(--brand);
+  margin: 0.1rem 0 0.25rem;
 }
-.card .about { display: block; font-size: 0.9375rem; font-style: italic; line-height: 1.45; margin-top: 0.35rem; }
-.card.current { border-left: 4px solid var(--navy); }
+.card .about { display: block; }
 
-.label-line, h2.group {
-  font-family: var(--font-label);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--navy);
-  margin: 0 0 0.6rem;
+/* --- sections ----------------------------------------------------- */
+
+section { margin: 0 0 2.25rem; }
+h2.section, h2.group {
+  font-weight: 700;
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.75rem;
 }
-h2.group { margin-top: 2rem; }
-
-/* --- sections ---------------------------------------------------- */
-
-h2.section {
-  font-family: var(--font-label);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  color: var(--navy);
-  margin: 0 0 0.6rem;
-}
-
-h3.subhead {
-  font-family: var(--font-label);
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--blue);
-  margin: 1.5rem 0 0.35rem;
-}
+h2.group { margin: 2.5rem 0 1rem; }
+.backlink + h2.group, .backlink + section > h2.group:first-child { margin-top: 0; }
+h3.subhead { font-size: 1.0625rem; font-weight: 700; margin: 1.5rem 0 0.35rem; }
 
 p { margin: 0 0 0.9rem; max-width: var(--measure); }
+ul { margin: 0 0 1rem; padding-left: 1.2rem; max-width: var(--measure); }
+li { margin-bottom: 0.35rem; }
 
 blockquote.scripture {
   margin: 1.25rem 0;
   padding: 0.15rem 0 0.15rem 1.1rem;
-  border-left: 3px solid var(--blue);
-  color: var(--ink);
+  border-left: 3px solid var(--brand);
   max-width: var(--measure);
 }
 blockquote.scripture p:last-child { margin-bottom: 0; }
 
-ul { margin: 0 0 1rem; padding-left: 1.2rem; max-width: var(--measure); }
-li { margin-bottom: 0.35rem; }
-
-/* --- pictures ----------------------------------------------------- */
-
-.picture { margin: 1.5rem 0; }
-.picture img { display: block; max-width: 100%; height: auto; background: var(--picture-ground); }
-/* On the Sunday page the picture introduces the lesson; it does not
-   push the reading off the screen. */
+.picture { margin: 0 0 2.25rem; }
+.picture img { display: block; max-width: 100%; height: auto; border-radius: 10px;
+  background: var(--picture-ground); }
+/* On the lesson page the picture does not push the reading off the screen. */
 .picture.small img { max-height: 24rem; width: auto; }
-.picture figcaption { font-size: 0.8125rem; color: var(--ink-muted); margin-top: 0.4rem; }
+.picture figcaption { font-size: 0.8125rem; color: var(--ink-muted); margin-top: 0.5rem; }
 
-/* --- the Sunday page --------------------------------------------- */
+/* --- the lesson page ---------------------------------------------- */
 
-.lawgospel { margin: 1.5rem 0; }
 .lawgospel > div { padding-left: 1.1rem; margin-bottom: 1rem; max-width: var(--measure); }
-.lawgospel .law { border-left: 3px solid var(--red); }
-.lawgospel .gospel { border-left: 3px solid var(--blue); }
-.lawgospel .label {
-  font-family: var(--font-label);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  display: block;
-  margin-bottom: 0.2rem;
-}
-.lawgospel .law .label { color: var(--red); }
-.lawgospel .gospel .label { color: var(--blue); }
+.lawgospel .law { border-left: 3px solid var(--crimson); }
+.lawgospel .gospel { border-left: 3px solid var(--brand); }
+.lawgospel .label { display: block; font-weight: 700; text-transform: uppercase;
+  font-size: 0.9375rem; margin-bottom: 0.2rem; }
+.lawgospel .law .label { color: var(--crimson); }
+.lawgospel .gospel .label { color: var(--brand); }
 
-.levels > .level { margin-bottom: 1rem; }
-.level > h3 {
-  font-family: var(--font-label);
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: var(--navy);
-  margin: 0 0 0.35rem;
-}
-
+.level > h3 { font-family: var(--font-display); font-weight: 700; font-size: 1.5rem;
+  line-height: 1.2; margin: 0 0 0.4rem; }
 .pieces { list-style: none; margin: 0; padding: 0; max-width: none; }
 .pieces li {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.4rem 0.9rem;
-  padding: 0.5rem 0;
+  padding: 0.6rem 0;
   margin: 0;
-  border-top: 1px solid var(--hairline);
 }
-.pieces .name { flex: 1 1 10rem; }
-.pieces .dl {
-  font-family: var(--font-label);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-}
-
-.package { margin: 0 0 1.5rem; max-width: none; }
-.package a, .install {
-  display: block;
-  width: 100%;
-  padding: 0.85rem 0.5rem;
-  font-family: var(--font-label);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.025em;
-  text-transform: uppercase;
-  text-align: center;
-  text-decoration: none;
-  color: var(--on-navy);
-  background: var(--navy);
-  border: 0;
-  border-radius: 6px;
-}
-.package a:hover, .package a:focus-visible,
-.install:hover, .install:focus-visible { background: var(--blue); color: var(--on-navy); }
-.package .note { display: block; font-size: 0.8125rem; color: var(--ink-muted);
-  margin-top: 0.35rem; text-align: center; }
+.pieces li + li { border-top: 1px solid var(--control); }
+.pieces .name { flex: 1 1 10rem; font-size: 1.125rem; }
+.pieces .dl { font-size: 0.8125rem; font-weight: 600; }
+.levels { margin-bottom: 1.5rem; }
 
 /* --- grade filter ------------------------------------------------- */
 /* Anchors and :target, never script. The site is allowed exactly one
-   JavaScript file and it registers the service worker; a second one
-   would cost either an inline script or another line in the no-script
-   budget, and a link costs neither.
-   A browser without :has() drops these two rules and shows every level,
-   which is the page exactly as it stood before the filter existed. */
+   JavaScript file and it registers the service worker; a link costs
+   nothing. A browser without :has() shows every level. */
 
-.levelfilter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0 0 1.25rem;
-}
+.levelfilter { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1.5rem; }
 .chip, .backlink {
   display: inline-block;
-  font-family: var(--font-label);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 500;
+  line-height: 1.4;
   text-decoration: none;
   white-space: nowrap;
-  color: var(--ink-muted);
-  background: var(--card);
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
-  padding: 0.35rem 0.9rem;
+  color: var(--ink);
+  background: var(--raised);
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
 }
-.backlink { margin-bottom: 1.25rem; }
-.chip:hover, .chip:focus-visible, .backlink:hover, .backlink:focus-visible {
-  border-color: var(--blue);
-  background: var(--tint);
-  color: var(--navy);
-}
+.backlink { margin-bottom: 1.5rem; }
+.chip:hover, .backlink:hover { background: var(--control); }
+.chip.here { font-weight: 600; color: var(--on-brand); background: var(--brand); }
 
 /* Both of these are :has() rules, and the second one keeps the prefix on
    purpose. Dropping it reads like a tidy-up and is not: the hide scores
@@ -412,89 +416,61 @@ li { margin-bottom: 0.35rem; }
 .levels:has(> .level:target) > .level { display: none; }
 .levels:has(> .level:target) > .level:target { display: block; }
 
-/* --- install ----------------------------------------------------- */
-/* Hidden until the browser says the site can actually be installed,
-   which is the only moment the offer means anything. With JavaScript
-   off, or on iOS where no such event is ever fired, it never appears. */
-.install { margin: 2rem 0 0; cursor: pointer; }
-.install[hidden] { display: none; }
+/* With a class chosen, that chip is the lit one. */
+body:has(.level:target) .chip.here { font-weight: 500; color: var(--ink); background: var(--raised); }
 
-/* --- footer ------------------------------------------------------ */
-
-footer {
-  margin-top: 3.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--hairline);
-  font-size: 0.8125rem;
-  line-height: 1.55;
-  color: var(--ink-muted);
-}
-footer p { max-width: var(--measure); margin-bottom: 0.6rem; }
-footer .colophon {
-  font-family: var(--font-label);
-  font-size: 0.625rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  word-break: break-all;
-}
-
-.draft-banner {
-  background: var(--draft-bg);
-  color: var(--draft-ink);
-  font-family: var(--font-label);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: var(--track-label);
-  text-transform: uppercase;
-  text-align: center;
-  padding: 0.6rem 1rem;
-}
-
-/* --- home -------------------------------------------------------- */
-
-.program { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 2rem 0 0; }
-.program a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 3.6rem;
-  padding: 0.75rem 0.5rem;
-  font-family: var(--font-label);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.025em;
-  line-height: 1.35;
-  text-transform: uppercase;
-  text-align: center;
-  text-decoration: none;
-  color: var(--on-navy);
-  background: var(--navy);
-  border-radius: 6px;
-}
-.program a:hover, .program a:focus-visible { background: var(--blue); }
-.program a.wide { grid-column: 1 / -1; min-height: 3rem; font-size: 0.875rem; background: var(--blue); }
-.program a.wide:hover, .program a.wide:focus-visible { background: var(--navy); }
-
+/* --- learn by heart ----------------------------------------------- */
 /* A level opens and closes with no script: <details> does it alone. */
-.memory + .memory { border-top: 1px solid var(--hairline); }
-.memory summary { cursor: pointer; padding: 0.9rem 0; list-style: none; position: relative; padding-right: 2rem; }
+
+.memory { background: var(--raised); border-radius: 24px; margin: 0 0 0.75rem; padding: 0 1.5rem; }
+.memory summary { cursor: pointer; list-style: none; position: relative; padding: 1.25rem 2rem 1.25rem 0; }
 .memory summary::-webkit-details-marker { display: none; }
 .memory summary::after {
   content: "";
   position: absolute;
-  right: 0.4rem;
-  top: 1.25rem;
-  width: 0.5rem;
-  height: 0.5rem;
+  right: 0.25rem;
+  top: 1.7rem;
+  width: 0.6rem;
+  height: 0.6rem;
   border: solid var(--ink-muted);
-  border-width: 0 2px 2px 0;
+  border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
 .memory[open] summary::after { transform: rotate(-135deg); }
-.memory summary .name { font-family: var(--font-label); font-weight: 600; font-size: 1.0625rem; color: var(--navy); }
-.memory summary .contents { display: block; margin-top: 0.2rem; font-size: 0.9375rem; }
-.memory summary .meta { display: block; margin-top: 0.25rem; }
-.memory .text { padding: 0 0 1.25rem; }
+.memory .name { font-family: var(--font-display); font-weight: 700; font-size: 1.625rem;
+  line-height: 1.2; color: var(--brand); }
+.memory .contents { display: block; margin-top: 0.2rem; }
+.memory .meta { display: block; margin-top: 0.25rem; font-size: 0.8125rem; color: var(--ink-muted); }
+.memory .text { padding: 0 0 1rem; }
+
+/* --- install ------------------------------------------------------ */
+/* Hidden until the browser says the site can be installed, which is the
+   only moment the offer means anything. */
+.install { margin: 2rem 0 0; cursor: pointer; }
+.install[hidden] { display: none; }
+
+/* --- footer ------------------------------------------------------- */
+
+footer {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--hairline);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+footer p { margin-bottom: 0.6rem; }
+footer .colophon { word-break: break-all; }
+
+.draft-banner {
+  background: var(--draft-bg);
+  color: var(--draft-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 0.6rem 1rem;
+}
 """
 
 
@@ -517,9 +493,8 @@ def _chip_active_rules() -> str:
         for key in (*LEVEL_ORDER, OTHER_LEVEL))
     return (
         "\n" + selectors + " {\n"
-        "  color: var(--paper);\n"
-        "  background: var(--navy);\n"
-        "  border-color: var(--navy);\n"
+        "  color: var(--on-brand);\n"
+        "  background: var(--brand);\n"
         "}\n"
     )
 
@@ -645,9 +620,15 @@ HEAD_LINKS = [
 
 # Sized in the markup as well, so it is small even with no stylesheet.
 HOME_BAR = ('<nav class="homebar"><a href="/" aria-label="Home">'
-            '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">'
+            '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">'
             '<path d="M3 10.5 12 3l9 7.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-8h6v8"/>'
             '</svg></a></nav>')
+
+# The horizontal logo: full color on Parchment, gold on Nocturne.
+LOGO = ('<div class="logo"><picture>'
+        '<source srcset="/assets/logo-gold.png" media="(prefers-color-scheme: dark)">'
+        '<img src="/assets/logo.png" width="600" height="85" '
+        'alt="St. Paul Lutheran Church, Austin"></picture></div>')
 
 
 def _shell(title: str, header: list[str], body: list[str], *, draft: bool,
@@ -665,7 +646,7 @@ def _shell(title: str, header: list[str], body: list[str], *, draft: bool,
         "</head>",
         "<body>",
         *banner,
-        *([HOME_BAR] if home else []),
+        f'<div class="bar"><div>{HOME_BAR if home else ""}{LOGO}</div></div>',
         *header,
         '<div class="wrap">',
         *body,
@@ -679,23 +660,22 @@ def _shell(title: str, header: list[str], body: list[str], *, draft: bool,
     ])
 
 
-def _header(title: str, *, sub: str = "", strip: list = (), line: list = (),
-            logo: str = "") -> list[str]:
-    """The navy block at the top. `logo` is the church's name, and centers
-    the header under its mark; a lesson's header has a strip and a line."""
-    out = [f'<header class="masthead{" centered" if logo and sub != TAGLINE else ""}">']
-    if logo:
-        out.append('<div class="logo"><img src="/assets/logo.png" width="600" height="110" '
-                   f'alt="{_esc(logo)}"></div>')
-    out.append(f"<h1>{_esc(title)}</h1>")
-    if sub:
-        out.append(f'<p class="sub">{_esc(sub)}</p>')
-    if any(strip):
-        out.append('<div class="strip"><span>'
-                   + " · ".join(_esc(x) for x in strip if x) + "</span></div>")
-    if any(line):
-        out.append('<p class="line">' + " · ".join(_inline(str(x)) for x in line if x) + "</p>")
-    return [*out, "</header>"]
+def _header(title: str, *, sub: str = "") -> list[str]:
+    """A page's title, set plainly on the page."""
+    return ['<header class="masthead">', f"<h1>{_esc(title)}</h1>",
+            *([f'<p class="sub">{_esc(sub)}</p>'] if sub else []), "</header>"]
+
+
+def _panel(eyebrow: list, title: str, about: list, *, piece: str = "") -> list[str]:
+    """A lesson's title, in the charcoal panel."""
+    out = ['<header class="masthead"><div class="panel">',
+           '<p class="eyebrow">' + " · ".join(_esc(x) for x in eyebrow if x) + "</p>",
+           f"<h1>{_esc(title)}</h1>"]
+    if piece:
+        out.append(f'<p class="piece">{_esc(piece)}</p>')
+    if any(about):
+        out.append('<p class="about">' + " · ".join(_inline(str(x)) for x in about if x) + "</p>")
+    return [*out, "</div></header>"]
 
 
 def _short_date(iso: str) -> str:
@@ -709,19 +689,33 @@ def _short_date(iso: str) -> str:
 
 def _card(top: str, day: str, about: list, *, href: str = "", note: str = "",
           kind: str = "") -> str:
-    """One Sunday, or one thing on the reference shelf, as a white card."""
+    """One Sunday, or one thing on the reference shelf, as a card."""
     tag, link = ("a", f' href="{_esc(href)}"') if href else ("div", "")
     text = " · ".join(_inline(str(x)) for x in about if x)
-    return (f'<{tag} class="card{kind}"{link}><span class="top"><span class="date">{_esc(top)}</span>'
-            + (f'<span class="open">{_esc(note)}</span>' if note else "") + "</span>"
+    return (f'<{tag} class="card{kind}"{link}>'
+            + (f'<span class="top"><span class="date">{_esc(top)}</span>' if top else "")
+            + (f'<span class="open">{_esc(note)}</span>' if top and note else "")
+            + ("</span>" if top else "")
             + (f'<span class="day">{_esc(day)}</span>' if day else "")
             + (f'<span class="about">{text}</span>' if text else "") + f"</{tag}>")
 
 
-def _entry_card(e: dict, kind: str = "") -> str:
+def _entry_card(e: dict) -> str:
     slug = str(e.get("slug", ""))
     return _card(_short_date(e.get("date", "")) or "No date", e.get("liturgical_day") or slug,
-                 [e.get("gospel"), e.get("theme")], href=f"/{slug}/", kind=kind)
+                 [e.get("gospel"), e.get("theme")], href=f"/{slug}/")
+
+
+def _current(e: dict) -> str:
+    """The current lesson: the whole panel is one big button."""
+    slug = str(e.get("slug", ""))
+    about = "<br>".join(_esc(x) for x in (e.get("date_display"), e.get("gospel")) if x)
+    return (f'<a class="panel current" href="/{_esc(slug)}/">'
+            '<span class="eyebrow">Current Lesson</span>'
+            f'<span class="title">{_esc(e.get("liturgical_day") or slug)}</span>'
+            + (f'<span class="about">{about}</span>' if about else "")
+            + (f'<span class="piece">{_inline(str(e["theme"]))}</span>' if e.get("theme") else "")
+            + '<span class="btn">Open the lesson</span></a>')
 
 
 def _art_credit(art) -> str | None:
@@ -828,7 +822,7 @@ def _level_groups(lesson: Lesson) -> list[tuple[str, str, list[Piece]]]:
     return groups
 
 
-def _level_filter(groups: list[tuple[str, str, list[Piece]]]) -> list[str]:
+def _level_filter(groups: list[tuple[str, str, list[Piece]]], here: str = "") -> list[str]:
     """A row of grade chips that narrows the piece list to one level.
 
     Links and :target, so this costs no JavaScript and works with it off.
@@ -846,11 +840,15 @@ def _level_filter(groups: list[tuple[str, str, list[Piece]]]) -> list[str]:
     if len(groups) < 2:
         return []
 
-    chips = [f'<a class="chip" href="#{PIECES_ID}">Show all</a>']
+    chips = [f'<a class="chip" href="#{PIECES_ID}">All pieces</a>']
     for key, heading, _pieces in groups:
         label = LEVEL_LABELS.get(key) or heading
         chips.append(
             f'<a class="chip" href="#level-{_esc(key)}">{_esc(label)}</a>')
+
+    # What the page is already showing, so the row says where you are.
+    if here:
+        chips.insert(0, f'<span class="chip here">{_esc(here)}</span>')
 
     return ['<nav class="levelfilter" aria-label="Filter by grade level">',
             *chips,
@@ -881,6 +879,28 @@ def _plate_title(lesson: Lesson) -> str:
     return str(title or "The picture for this Sunday")
 
 
+def _piece_body(lesson: Lesson, piece: Piece) -> list[str]:
+    """A piece's own words and pictures, wherever it is shown."""
+    body: list[str] = []
+    for text in intro(lesson, piece):
+        body.append(f"<p>{_paragraph(text)}</p>")
+
+    if piece.type == "teaching_picture":
+        body += _picture(lesson, "art", _plate_title(lesson),
+                         PICTURE_CAPTION)
+    craft = lesson.meta.get("craft_art")
+    if isinstance(craft, dict) and craft.get("piece") == piece.id:
+        body += _picture(lesson, "craft_art", "Coloring sheet",
+                         COLORING_CAPTION)
+
+    for section in piece.sections:
+        body += ['<section>',
+                 f'<h2 class="section">{_esc(section.heading)}</h2>',
+                 *_render_body(section.body),
+                 "</section>"]
+    return body
+
+
 def render_piece(lesson: Lesson, piece: Piece, source_hash: str,
                  *, draft: bool = False) -> str:
     m = lesson.meta
@@ -888,27 +908,11 @@ def render_piece(lesson: Lesson, piece: Piece, source_hash: str,
     title = piece.title or heading
 
     theme = m.get("theme") if m.get("theme_line_active", True) else None
-    header = _header(heading, sub=title if title != heading else "",
-                     strip=[_day_title(lesson), _date_display(lesson)],
-                     line=[m.get("gospel"), theme])
-    body = [f'<a class="backlink" href="/{_esc(lesson.slug)}/">All the pieces for this Sunday</a>']
+    header = _panel([_date_display(lesson), _day_title(lesson)], heading,
+                    [m.get("gospel"), theme], piece=title if title != heading else "")
+    body = [f'<a class="backlink" href="/{_esc(lesson.slug)}/#{PIECES_ID}">All the pieces for this Sunday</a>']
 
-    for text in intro(lesson, piece):
-        body.append(f"<p>{_paragraph(text)}</p>")
-
-    if piece.type == "teaching_picture":
-        body += _picture(lesson, "art", _plate_title(lesson),
-                         PICTURE_CAPTION)
-    craft = m.get("craft_art")
-    if isinstance(craft, dict) and craft.get("piece") == piece.id:
-        body += _picture(lesson, "craft_art", "Coloring sheet",
-                         COLORING_CAPTION)
-
-    for section in piece.sections:
-        body += ['<section class="card">',
-                 f'<h2 class="section">{_esc(section.heading)}</h2>',
-                 *_render_body(section.body),
-                 "</section>"]
+    body += _piece_body(lesson, piece)
 
     # After the piece, never ahead of it: this page is for reading.
     body.append(f'<p class="package"><a href="{HANDOUT_ROOT}/{_esc(lesson.slug)}/'
@@ -919,12 +923,16 @@ def render_piece(lesson: Lesson, piece: Piece, source_hash: str,
 
 
 def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> str:
+    """A lesson's landing page. It opens on the Family Take-Home, at Pastor
+    Wolfmueller's request (2026-12-22): most who tap a lesson are parents.
+    The reading, the notes and every other piece follow on the same page,
+    and the chips at the top jump a teacher straight to a class."""
     m = lesson.meta
     groups = _level_groups(lesson)
 
-    header = _header(_day_title(lesson),
-                     strip=[_date_display(lesson), m.get("translation")],
-                     line=[m.get("gospel"), m.get("theme")])
+    home = next((p for p in lesson.pieces if p.type == "family_take_home"), None)
+    header = _panel([_date_display(lesson)], _day_title(lesson),
+                    [m.get("gospel"), m.get("translation"), m.get("theme")])
     body: list[str] = []
 
     # At the top, because it is a way past the reading as well as a
@@ -932,7 +940,10 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
     # notes, and a teacher who opened this to find her own handout should
     # not have to scroll through a lesson to reach it. Each chip is an
     # anchor, so it scrolls to the list and narrows it in one tap.
-    body += _level_filter(groups)
+    body += _level_filter(groups, PIECE_LABELS.get(home.type, "") if home else "")
+
+    if home:
+        body += _piece_body(lesson, home)
 
     lookers = [p for p in lesson.pieces if p.type == "teaching_picture"]
     body += _picture(
@@ -941,14 +952,14 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
 
     if m.get("gospel_text"):
         label = f"The Text ({m['translation']})" if m.get("translation") else "The Text"
-        body.append(f'<section class="card"><h2 class="section">{_esc(label)}</h2>')
+        body.append(f'<section><h2 class="section">{_esc(label)}</h2>')
         body.append('<blockquote class="scripture">')
         body.append(f"<p>{_paragraph(str(m['gospel_text']))}</p>")
         body.append("</blockquote></section>")
 
     lg = m.get("law_and_gospel") or {}
     if isinstance(lg, dict) and (lg.get("law") or lg.get("gospel")):
-        body.append('<section class="card"><h2 class="section">Law and Gospel in This Text</h2>')
+        body.append('<section><h2 class="section">Law and Gospel in This Text</h2>')
         body.append('<div class="lawgospel">')
         for key, label in (("law", "The Law"), ("gospel", "The Gospel")):
             if lg.get(key):
@@ -992,6 +1003,9 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
     body.append("</div>")
 
     # The lesson first, the files to download after it.
+    if home:
+        body.append(f'<p class="package"><a href="{HANDOUT_ROOT}/{_esc(lesson.slug)}/'
+                    f'{_esc(_pdf_name(home, draft))}">Download the Family Take-Home</a></p>')
     # The whole week in one file, for a teacher who does not want
     # twenty-four downloads. Named to match what package.write() built.
     zip_name = f"{lesson.slug}-package" + ("-DRAFT" if draft else "") + ".zip"
@@ -1007,7 +1021,7 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
 def _page_shell(page: dict, source_hash: str, main: list[str], *, draft: bool,
                 church: str) -> str:
     title = str(page["title"])
-    header = _header(title, sub=str(page.get("subtitle") or ""), logo=church)
+    header = _header(title, sub=str(page.get("subtitle") or ""))
     body = ['<a class="backlink" href="/reference/">Reference</a>']
     if page.get("intro"):
         body.append(f"<p>{_paragraph(str(page['intro']))}</p>")
@@ -1035,7 +1049,7 @@ def _overview(page: dict, published: list[dict]) -> list[str]:
 
 
 def _levels(page: dict) -> list[str]:
-    out = ['<div class="card">']
+    out: list[str] = []
     for level in page["levels"]:
         out += [
             f'<details class="memory" id="level-{_esc(level["level"])}">',
@@ -1047,7 +1061,7 @@ def _levels(page: dict) -> list[str]:
             "</div>",
             "</details>",
         ]
-    return [*out, "</div>"]
+    return out
 
 
 def render_page(page: dict, source_hash: str, *, published: list[dict] = (),
@@ -1109,14 +1123,13 @@ def arrange(entries: list[dict], as_of: date) -> tuple[dict | None, list[dict], 
     return current, list(reversed(past)) + undated, future
 
 
-def render_navigation(entries: list[dict], *, as_of: date, pages: list[tuple[str, dict]] = (),
-                      church: str = "St. Paul Lutheran Church, Austin") -> dict[str, str]:
+def render_navigation(entries: list[dict], *, as_of: date,
+                      pages: list[tuple[str, dict]] = ()) -> dict[str, str]:
     """The home screen and the three it leads to, by the path each is
     served at. `pages` are (slug, page.yml) for the reference shelf."""
     current, past, future = arrange(entries, as_of)
 
-    home = ['<p class="label-line">Current Lesson</p>', _entry_card(current, " current")] \
-        if current else ["<p>No lessons have been published yet.</p>"]
+    home = [_current(current)] if current else ["<p>No lessons have been published yet.</p>"]
     home.append('<nav class="program" aria-label="Lessons and reference">')
     home += [f'<a class="wide" href="/{_esc(slug)}/">{_esc(page["title"])}</a>'
              for slug, page in pages if page.get("kind") == "overview"]
@@ -1126,17 +1139,17 @@ def render_navigation(entries: list[dict], *, as_of: date, pages: list[tuple[str
              "</nav>"]
 
     def screen(title: str, cards: list[str], none: str) -> str:
-        return _shell(title, _header(title, logo=church),
+        return _shell(title, _header(title),
                       cards or [f"<p>{_esc(none)}</p>"], draft=False)
 
     return {
-        "": _shell("Sunday School", _header(APP_NAME, sub=TAGLINE, logo=church), home,
+        "": _shell("Sunday School", [], home,
                    draft=False, home=False),
         "past": screen("Past Lessons", [_entry_card(e) for e in past], "No past lessons yet."),
         "future": screen("Future Lessons", [_entry_card(e) for e in future],
                          "No future lessons are ready yet."),
         "reference": screen("Reference", [
-            _card(str(page["title"]), "", [page.get("subtitle")], href=f"/{slug}/")
+            _card("", str(page["title"]), [page.get("subtitle")], href=f"/{slug}/")
             for slug, page in pages], "Nothing here yet."),
     }
 
