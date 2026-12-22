@@ -52,8 +52,8 @@ from stpaul.approval import verify
 from stpaul.hashing import content_hash
 from stpaul.model import (APPROVALS_DIR, CONTENT_DIR, DATA_ROOT, DIST_DIR,
                           PAGE_APPROVALS_DIR, PAGES_DIR, REPO_ROOT, STANDARDS_DIR)
-from stpaul.render.site import (REGISTER_SW, STYLESHEET, render_index,
-                               render_manifest, render_page, render_service_worker)
+from stpaul.render.site import (REGISTER_SW, STYLESHEET, render_manifest,
+                               render_navigation, render_page, render_service_worker)
 
 DEFAULT_OUT = DATA_ROOT / "dist-site"
 NOTHING_TO_PUBLISH = 3
@@ -158,8 +158,6 @@ def approved_pages(*, pages_dir: Path = PAGES_DIR,
             continue
         page = yaml.safe_load((d / "page.yml").read_text(encoding="utf-8"))
         ready.append({"slug": d.name, "page": page, "source": v.current_hash})
-    # The overview first, then the rest by name.
-    ready.sort(key=lambda p: (p["page"].get("kind") != "overview", p["slug"]))
     return ready, waiting
 
 
@@ -246,6 +244,9 @@ def _precache(cands: list[dict], pages: list[dict] = ()) -> list[str]:
     """
     urls = [
         "/",
+        "/past/",
+        "/future/",
+        "/reference/",
         "/assets/site.css",
         "/manifest.webmanifest",
         "/assets/icon-192.png",
@@ -286,10 +287,11 @@ def stage(cands: list[dict], out: Path, pages: list[dict] = ()) -> list[dict]:
                 shutil.copy2(f, assets / f.name)
 
     entries = [c["entry"] for c in cands]
-    (out / "index.html").write_text(
-        render_index(entries, as_of=as_of_date(),
-                     pages=[(p["slug"], p["page"]["title"]) for p in pages]),
-        encoding="utf-8")
+    navigation = render_navigation(entries, as_of=as_of_date(),
+                                   pages=[(p["slug"], p["page"]) for p in pages])
+    for path, text in navigation.items():
+        (out / path).mkdir(exist_ok=True)
+        (out / path / "index.html").write_text(text, encoding="utf-8")
 
     for p in pages:
         (out / p["slug"]).mkdir()
