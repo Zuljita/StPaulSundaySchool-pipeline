@@ -573,6 +573,29 @@ strong { font-weight: var(--weight-strong); }
 .page.tight .inner { padding: var(--lesson-pad-top) var(--page-pad-side) var(--lesson-pad-foot); }
 .page.tight, .page.tight .step .what p, .page.tight .rail p, .page.tight .quote { line-height: var(--lh-body-tight); }
 .page.tight .masthead, .page.tight .theme { margin-bottom: var(--stack-xs); }
+/* The second page of a handout that runs long: the rail across the top, the
+   activities side by side under it. */
+.frame.abreast { display: block; }
+.frame.abreast > .rail {
+  flex-direction: row;
+  gap: var(--grid-gutter);
+  border-right: 0;
+  border-bottom: var(--rule-hair) solid var(--border-hairline);
+  padding: 0 0 var(--stack-sm);
+  margin-bottom: var(--stack-sm);
+}
+.frame.abreast > .rail > * { flex: 1 1 0; min-width: 0; }
+.frame.abreast > .rail > :first-child:not(.navy):not(:last-child) { flex-grow: 3; }
+.frame.abreast > .stack {
+  display: block;
+  column-count: 2;
+  column-gap: var(--grid-gutter);
+  column-rule: var(--rule-hair) solid var(--border-hairline-soft);
+}
+.frame.abreast > .stack > * + * { margin-top: var(--stack-sm); }
+.frame.abreast .ttl, .frame.abreast .said, .frame.abreast p.lead, .frame.abreast p:has(+ .lines) { break-after: avoid; }
+.frame.abreast .said, .frame.abreast .lines, .frame.abreast .draw, .frame.abreast .grid, .frame.abreast p { break-inside: avoid; }
+
 .page.tight .lines .more { display: none; }
 .page.tight .lines { margin-bottom: var(--stack-xs); }
 .page.tight .lines span { height: calc(var(--writing-height) + var(--stack-xs)); }
@@ -1593,11 +1616,11 @@ def _band(left: str, right: str) -> str:
     return left or right
 
 
-def _frame(rail: str, substance: str) -> str:
+def _frame(rail: str, substance: str, *, second: bool = False) -> str:
     """The rail and the week's substance, or one column when there is no rail."""
     if not rail:
         return f'<div class="frame one"><div class="stack">{substance}</div></div>'
-    return (f'<div class="frame"><aside class="rail">{rail}</aside>'
+    return (f'<div class="frame{" second" if second else ""}"><aside class="rail">{rail}</aside>'
             f'<div class="stack">{substance}</div></div>')
 
 
@@ -1885,8 +1908,8 @@ def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
 
     if stanza and text:
         if piece.level == "high_school":
-            first = (song + panel + plate, gospel + "".join(work[:2]))
-            second = (_block(catechism, rail=True) + said + end, "".join(work[2:]))
+            first = (song + panel + plate, gospel + "".join(work[:1]))
+            second = (_block(catechism, rail=True) + said + end, "".join(work[1:]))
         else:
             first = (song + plate, recited + gospel)
             second = (panel + said + end, "".join(work))
@@ -1899,7 +1922,7 @@ def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
     for i, (rail, substance) in enumerate(frames):
         top = (_running_header(chip, _running_meta(lesson, piece)) if i
                else _head(lesson, piece) + _intro(lesson, piece))
-        parts.append((top + _frame(rail, substance), False))
+        parts.append((top + _frame(rail, substance, second=bool(i)), False))
     return _paginate(parts, chip=_foot_name(lesson, piece), date=_meta(lesson)[0],
                      draft=draft, credit=_credits(lesson, piece, credits))
 

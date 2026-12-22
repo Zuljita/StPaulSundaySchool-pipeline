@@ -47,6 +47,22 @@ TOLERANCE_PX = 2
 
 PROBE_PATH = "/_fit-check"
 
+# 06-Piece-Specifications section 7: a student handout is one or two pages.
+# It is one sheet of paper, front and back.
+HANDOUT_PAGES = 2
+
+
+def too_long(rows: list[dict]) -> list[str]:
+    """The student handouts that need more than one sheet of paper."""
+    pages: dict[str, int] = {}
+    for r in rows:
+        if "student-handout" in r["sheet"]:
+            pages[r["sheet"]] = pages.get(r["sheet"], 0) + 1
+    return [f"{name}: {n} pages. A student handout is at most {HANDOUT_PAGES}, "
+            f"one sheet front and back." for name, n in pages.items()
+            if n > HANDOUT_PAGES]
+
+
 # Measures in the page rather than beside it: an iframe is same-origin
 # with the sheets, so the probe can read the real laid-out geometry
 # instead of guessing from the markup.
@@ -173,6 +189,8 @@ def main() -> int:
         if r["sideways"] > TOLERANCE_PX:
             bad.append(f"{r['sheet']} page {r['page']}: {r['sideways']}px of content "
                        f"runs off the side. A squeezed multi-column block does this.")
+
+    bad += too_long(rows)
 
     pages = len([r for r in rows if not r.get("error")])
     if bad:

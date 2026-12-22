@@ -86,7 +86,7 @@ function paginate(doc) {
       if (!next) return false;
       // A verse stays with the question asked of it, and "Then close with
       // the Benediction:" with the Benediction.
-      if (el.matches('.said') && next.matches('p, .lines')) return true;
+      if (el.matches('.said') && next.matches('p, .lines, .said')) return true;
       if (!el.matches('p')) return false;
       if (next.matches('.tint') && el.textContent.trim().endsWith(':')) return true;
       if (next.matches('li, .lines, .draw')) return true;
@@ -242,7 +242,8 @@ function paginate(doc) {
   // Same type, closer set, when that saves a sheet of paper.
   const source = originals.map(p => p.cloneNode(true));
   layOut();
-  if (result.length > source.length) {
+  function attempt(dress) {
+    const best = result;
     const swap = pages => {
       const anchor = doc.createComment('');
       result[0].before(anchor);
@@ -250,17 +251,27 @@ function paginate(doc) {
       anchor.before(...pages);
       anchor.remove();
     };
-    const loose = result;
     originals = source.map(p => p.cloneNode(true));
-    originals.forEach(p => p.classList.add('tight'));
+    originals.forEach(dress);
     swap(originals);
     layOut();
-    if (result.length >= loose.length) { swap(loose); result = loose; }
-    // The sheets with room to spare take their full spacing back.
-    else for (const page of result) {
-      page.classList.remove('tight');
-      if (!fits(page)) page.classList.add('tight');
-    }
+    if (result.length >= best.length) { swap(best); result = best; }
+  }
+  const tight = p => p.classList.add('tight');
+  if (result.length > source.length) attempt(tight);
+  // A student handout is one sheet of paper, front and back. When its second
+  // page runs over, the rail goes across the top of it and the activities
+  // stand side by side beneath.
+  const abreast = p => p.querySelectorAll('.frame.second').forEach(f => f.classList.add('abreast'));
+  if (source.some(p => p.querySelector('.frame.second'))) {
+    if (result.length > 2) attempt(abreast);
+    if (result.length > 2) attempt(p => { abreast(p); tight(p); });
+  }
+  // The sheets with room to spare take their full spacing back.
+  for (const page of result) {
+    if (!page.classList.contains('tight')) continue;
+    page.classList.remove('tight');
+    if (!fits(page)) page.classList.add('tight');
   }
   if (signature(result) !== before || images(result) !== beforeImages) {
     throw Error('Pagination changed content. Refusing to write the sheet.');
