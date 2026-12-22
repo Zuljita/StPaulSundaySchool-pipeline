@@ -162,6 +162,26 @@ function paginate(doc) {
       page = next;
     }
 
+    // A section set in columns, or a band of two, should not leave its first
+    // paragraph alone at the foot of a sheet or its last alone on the next.
+    // When it would, and the part already set is short, the whole of it goes
+    // over. Returns how many groups to hand on.
+    function pullBack(accepted, pending) {
+      const unit = group => group.at(-1).ancestors.find(a => a.matches('.cols, .bands.ruled'));
+      const at = unit(pending[0]);
+      if (!at) return 0;
+      let set = 0;
+      while (set < accepted.length && unit(accepted.at(-1 - set)) === at) set++;
+      if (!set || set === accepted.length) return 0;
+      const left = pending.filter(g => unit(g) === at).length;
+      if (set > 1 && left > 1) return 0;
+      assemble(accepted);
+      const whole = page.getBoundingClientRect().height;
+      const tall = [...page.querySelectorAll('.cols, .bands.ruled')].at(-1)
+        .getBoundingClientRect().height;
+      return tall < whole * 0.4 ? set : 0;
+    }
+
     let accepted = carried?.accepted ?? [];
     let ran = Boolean(carried);
     carried = null;
@@ -192,6 +212,11 @@ function paginate(doc) {
         const block = pending[0].at(-1).el;
         throw Error(`A whole ${block.className || block.tagName.toLowerCase()} block cannot fit on a page. ` +
           'No text was removed; review the block or its layout.');
+      }
+      const back = pullBack(accepted, pending);
+      if (back) {
+        pending = [...accepted.slice(-back), ...pending];
+        accepted = accepted.slice(0, -back);
       }
       assemble(accepted);
       result.push(page);
@@ -231,6 +256,11 @@ function paginate(doc) {
     swap(originals);
     layOut();
     if (result.length >= loose.length) { swap(loose); result = loose; }
+    // The sheets with room to spare take their full spacing back.
+    else for (const page of result) {
+      page.classList.remove('tight');
+      if (!fits(page)) page.classList.add('tight');
+    }
   }
   if (signature(result) !== before || images(result) !== beforeImages) {
     throw Error('Pagination changed content. Refusing to write the sheet.');

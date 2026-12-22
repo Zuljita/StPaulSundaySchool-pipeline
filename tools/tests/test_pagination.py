@@ -110,6 +110,22 @@ class Pagination(unittest.TestCase):
         self.assertNotIn('data-side', output)
         self.assert_fits()
 
+    def test_the_last_line_of_a_section_is_not_left_alone_on_a_sheet(self):
+        # However far down the sheet the section starts, it never leaves one
+        # paragraph by itself on either side of the break.
+        for lead in range(14, 26):
+            before = ''.join(f'<p>Lead-{i} ' + 'Invented words. ' * 10 + '</p>'
+                             for i in range(lead))
+            cols = ''.join(f'<p>Col-{i} ' + 'Invented words. ' * 12 + '</p>' for i in range(6))
+            path = self.write(f'<div class="stack">{before}<div><h2 class="ttl">Section</h2>'
+                              f'<div class="cols">{cols}</div></div></div>')
+            paginate.prepare(self.root)
+            output = path.read_text(encoding='utf-8')
+            for page in output.split('<section class="page')[1:]:
+                here = sum(f'Col-{i} ' in page for i in range(6))
+                self.assertNotEqual(here, 1, f'{lead} paragraphs before the section')
+                self.assertEqual('Col-0 ' in page, 'Section</h2>' in page)
+
     def test_a_line_over_the_footer_fails_the_fit_check(self):
         """It is inside the page box, so nothing else notices it."""
         path = self.write('<p style="position:absolute;bottom:0.36in">Invented line.</p>')
