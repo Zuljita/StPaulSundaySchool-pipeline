@@ -420,6 +420,42 @@ footer .colophon {
   padding: 0.6rem 1rem;
 }
 
+/* --- the pages that belong to no one Sunday ----------------------- */
+
+.program { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 1.5rem; }
+.program a {
+  flex: 1 1 12rem;
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  text-align: center;
+  text-decoration: none;
+  color: var(--paper);
+  background: var(--navy);
+  border-radius: 2px;
+  padding: 0.8rem 1rem;
+}
+.program a:hover, .program a:focus-visible { background: var(--blue); }
+
+/* On the overview only some Sundays open, so those say so. */
+.sundays.year a.day { text-decoration: underline; text-decoration-thickness: 1px; }
+.sundays span.day:hover { text-decoration: none; }
+
+/* A level opens and closes with no script: <details> does it alone. */
+.memory { border-bottom: 1px solid var(--hairline-soft); }
+.memory summary { cursor: pointer; padding: 0.9rem 0; }
+.memory summary .name {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: var(--navy);
+}
+.memory summary .contents { display: block; margin-top: 0.2rem; }
+.memory summary .meta { display: block; margin-top: 0.25rem; }
+.memory .text { padding: 0 0 1.25rem; }
+
 .backlink {
   font-family: var(--font-label);
   font-size: 0.6875rem;
@@ -848,7 +884,84 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
     return _shell(_day_title(lesson), body, draft=draft)
 
 
-def render_index(entries: list[dict], *, as_of: date,
+def _page_shell(page: dict, source_hash: str, main: list[str], *, draft: bool,
+                church: str) -> str:
+    title = str(page["title"])
+    body = [
+        '<div class="masthead">',
+        *_masthead(church, home="/"),
+        f"<h1>{_esc(title)}</h1>",
+    ]
+    if page.get("subtitle"):
+        body.append(f'<p class="meta"><span>{_esc(page["subtitle"])}</span></p>')
+    body += ["</div>", '<a class="backlink" href="/">All lessons</a>']
+    if page.get("intro"):
+        body.append(f"<p>{_paragraph(str(page['intro']))}</p>")
+    body += main
+    body.append("<footer>")
+    body += [f"<p>{_inline(str(n))}</p>" for n in page.get("notices") or []]
+    body += [f'<p class="colophon">Source {_esc(source_hash)}</p>', "</footer>"]
+    return _shell(title, body, draft=draft)
+
+
+def _overview(page: dict, published: list[dict]) -> list[str]:
+    """Every Sunday of the year by unit. One with a lesson on the site is a
+    link to it, and says what that lesson says; the rest are listed only."""
+    by_date = {str(e.get("date", "")): e for e in published}
+    out: list[str] = []
+    for unit in page["units"]:
+        out += [f'<h2 class="section">{_esc(unit["title"])}</h2>', '<ul class="sundays year">']
+        for s in unit["sundays"]:
+            e = by_date.get(str(s["date"])) or {}
+            day = _esc(e.get("liturgical_day") or s["day"])
+            meta = (s["date_display"], e.get("gospel") or s["gospel"], s.get("note"))
+            theme = e.get("theme") or s.get("theme")
+            out += [
+                "<li>",
+                f'<a class="day" href="/{_esc(e["slug"])}/">{day}</a>' if e
+                else f'<span class="day">{day}</span>',
+                '<p class="meta">'
+                + "".join(f"<span>{_esc(x)}</span>" for x in meta if x) + "</p>",
+            ]
+            if theme:
+                out.append(f'<p class="theme">{_inline(str(theme))}</p>')
+            out.append("</li>")
+        out.append("</ul>")
+    return out
+
+
+def _levels(page: dict) -> list[str]:
+    out: list[str] = []
+    for level in page["levels"]:
+        out += [
+            f'<details class="memory" id="level-{_esc(level["level"])}">',
+            f'<summary><span class="name">Level {_esc(level["level"])}</span>'
+            f'<span class="contents">{_esc(level["contents"])}</span>'
+            f'<span class="meta">Reward: {_esc(level["reward"])}</span></summary>',
+            '<div class="text">',
+            *_render_body(str(level["body"])),
+            "</div>",
+            "</details>",
+        ]
+    return out
+
+
+def render_page(page: dict, source_hash: str, *, published: list[dict] = (),
+                draft: bool = False,
+                church: str = "St. Paul Lutheran Church, Austin") -> str:
+    """A page of the site that belongs to no one Sunday: the overview of the
+    year, or the Learn by Heart levels. `page` is its page.yml."""
+    kind = page.get("kind")
+    if kind == "overview":
+        main = _overview(page, list(published))
+    elif kind == "levels":
+        main = _levels(page)
+    else:
+        raise ValueError(f"unknown kind of page: {kind!r}")
+    return _page_shell(page, source_hash, main, draft=draft, church=church)
+
+
+def render_index(entries: list[dict], *, as_of: date, pages: list[tuple[str, str]] = (),
                  church: str = "St. Paul Lutheran Church, Austin") -> str:
     """The site's front page: this week's Sunday, then what is coming,
     then everything already taught.
@@ -884,6 +997,10 @@ def render_index(entries: list[dict], *, as_of: date,
         '<p class="meta"><span>Lessons and handouts</span></p>',
         "</div>",
     ]
+    if pages:
+        body += ['<nav class="program" aria-label="The whole program">',
+                 *(f'<a href="/{_esc(slug)}/">{_esc(title)}</a>' for slug, title in pages),
+                 "</nav>"]
 
     def key(e: dict) -> tuple[str, str]:
         return (str(e.get("date", "")), str(e.get("slug", "")))

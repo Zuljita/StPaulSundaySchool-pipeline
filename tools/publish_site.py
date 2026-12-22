@@ -41,6 +41,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -49,9 +51,9 @@ from stpaul import runner
 from stpaul.approval import verify
 from stpaul.hashing import content_hash
 from stpaul.model import (APPROVALS_DIR, CONTENT_DIR, DATA_ROOT, DIST_DIR,
-                          REPO_ROOT, STANDARDS_DIR)
+                          PAGE_APPROVALS_DIR, PAGES_DIR, REPO_ROOT, STANDARDS_DIR)
 from stpaul.render.site import (REGISTER_SW, STYLESHEET, render_index,
-                               render_manifest, render_service_worker)
+                               render_manifest, render_page, render_service_worker)
 
 DEFAULT_OUT = DATA_ROOT / "dist-site"
 NOTHING_TO_PUBLISH = 3
@@ -139,6 +141,28 @@ def candidate(slug: str, dist: Path, *,
             "handouts": dist / slug / "handouts", "packages": packages}
 
 
+def approved_pages(*, pages_dir: Path = PAGES_DIR,
+                   approvals_dir: Path = PAGE_APPROVALS_DIR,
+                   standards_dir: Path = STANDARDS_DIR) -> tuple[list[dict], list[tuple[str, str]]]:
+    """The pages that belong to no one Sunday, under the same gate.
+
+    Returns the ones to publish, and (slug, why) for the ones not approved
+    as they stand. A page waiting on a pastor never holds up a Sunday.
+    """
+    ready, waiting = [], []
+    for d in sorted(p.parent for p in pages_dir.glob("*/page.yml")):
+        v = verify(d.name, content_dir=pages_dir, approvals_dir=approvals_dir,
+                   standards_dir=standards_dir)
+        if not v.ok:
+            waiting.append((d.name, f"page not approved ({v.status})"))
+            continue
+        page = yaml.safe_load((d / "page.yml").read_text(encoding="utf-8"))
+        ready.append({"slug": d.name, "page": page, "source": v.current_hash})
+    # The overview first, then the rest by name.
+    ready.sort(key=lambda p: (p["page"].get("kind") != "overview", p["slug"]))
+    return ready, waiting
+
+
 def _manifest_rows(out: Path) -> list[dict]:
     """Every staged file, as manifest rows, in a stable order."""
     rows = []
@@ -212,7 +236,7 @@ def _cache_version(rows: list[dict]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
-def _precache(cands: list[dict]) -> list[str]:
+def _precache(cands: list[dict], pages: list[dict] = ()) -> list[str]:
     """The shell, plus the newest Sunday, for reading with no signal.
 
     Not every Sunday: a year of them would be megabytes of cache for
@@ -226,6 +250,7 @@ def _precache(cands: list[dict]) -> list[str]:
         "/manifest.webmanifest",
         "/assets/icon-192.png",
         "/assets/icon-512.png",
+        *(f"/{p['slug']}/" for p in pages),
     ]
     newest = max(cands, key=lambda c: (str(c["entry"].get("date", "")), c["slug"]),
                  default=None)
@@ -238,7 +263,7 @@ def _precache(cands: list[dict]) -> list[str]:
     return urls
 
 
-def stage(cands: list[dict], out: Path) -> list[dict]:
+def stage(cands: list[dict], out: Path, pages: list[dict] = ()) -> list[dict]:
     """Copy the bucket into place and return the manifest rows."""
     if out.exists():
         shutil.rmtree(out)
@@ -260,9 +285,16 @@ def stage(cands: list[dict], out: Path) -> list[dict]:
             if f.is_file():
                 shutil.copy2(f, assets / f.name)
 
+    entries = [c["entry"] for c in cands]
     (out / "index.html").write_text(
-        render_index([c["entry"] for c in cands], as_of=as_of_date()),
+        render_index(entries, as_of=as_of_date(),
+                     pages=[(p["slug"], p["page"]["title"]) for p in pages]),
         encoding="utf-8")
+
+    for p in pages:
+        (out / p["slug"]).mkdir()
+        (out / p["slug"] / "index.html").write_text(
+            render_page(p["page"], p["source"], published=entries), encoding="utf-8")
 
     for c in cands:
         slug = c["slug"]
@@ -293,7 +325,7 @@ def stage(cands: list[dict], out: Path) -> list[dict]:
     # yet when the version is computed.
     version = _cache_version(_manifest_rows(out))
     (out / "sw.js").write_text(
-        render_service_worker(version, _precache(cands)), encoding="utf-8")
+        render_service_worker(version, _precache(cands, pages)), encoding="utf-8")
 
     rows = _manifest_rows(out)
     (out / "r2-manifest.json").write_text(
@@ -340,6 +372,9 @@ def main() -> int:
             failed = True
             skipped.append((slug, f"{type(e).__name__}: {e}"))
 
+    pages, waiting = approved_pages()
+    skipped += waiting
+
     for slug, why in skipped:
         print(f"SKIPPED  {slug}\n         {why}")
     if skipped:
@@ -353,13 +388,15 @@ def main() -> int:
         return NOTHING_TO_PUBLISH
 
     out = Path(args.out)
-    rows = stage(cands, out)
+    rows = stage(cands, out, pages)
 
     total = sum(r["bytes"] for r in rows)
     print(f"STAGED   {len(cands)} Sunday(s), {len(rows)} object(s), "
           f"{total / 1024:.0f} KiB")
     for c in cands:
         print(f"         {c['slug']}")
+    for p in pages:
+        print(f"         {p['slug']} (page)")
     print(f"\n         -> {out}")
     print("\nUpload with:")
     print(f'  python tools\\publish_r2.py --staged "{out}"')

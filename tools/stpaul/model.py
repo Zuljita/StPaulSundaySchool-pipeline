@@ -59,6 +59,12 @@ CONTENT_DIR = DATA_ROOT / "content"
 APPROVALS_DIR = DATA_ROOT / "approvals"
 STANDARDS_DIR = DATA_ROOT / "standards"
 ARCHIVE_DIR = DATA_ROOT / "archive"
+
+# Pages of the site that belong to no one Sunday, and their approvals.
+# Kept in a directory of their own so that nothing listing Sundays meets
+# them. The gate is the same one: approval.verify, against these paths.
+PAGES_DIR = DATA_ROOT / "pages"
+PAGE_APPROVALS_DIR = APPROVALS_DIR / "pages"
 # Build output belongs beside the data it was built from, never in the
 # pipeline checkout, so a released set is stored with its own source.
 DIST_DIR = DATA_ROOT / "dist"

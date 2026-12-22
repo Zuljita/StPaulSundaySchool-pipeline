@@ -23,6 +23,10 @@ which must name the Sunday and say it is approved, and for the start of
 the hash of the text that was shown, so that text changed after the
 reading cannot be approved by accident. It takes no --force.
 
+A page of the site that belongs to no one Sunday (pages/<slug>/page.yml)
+is approved the same way, by its own slug. The linter reads lessons, so
+it has nothing to say about a page.
+
 By default this refuses to record an approval while the linter reports
 errors, so a reviewer is never asked to sign text that mechanically
 violates a written standard. --force overrides that and records why.
@@ -44,7 +48,8 @@ from stpaul import runner
 from stpaul.approval import (APPROVED, CHANGES_REQUESTED, IN_SESSION, Review,
                              record_review, reviewer_roster)
 from stpaul.hashing import content_hash
-from stpaul.model import CONTENT_DIR, load_lesson, load_rules
+from stpaul.model import (APPROVALS_DIR, CONTENT_DIR, PAGE_APPROVALS_DIR, PAGES_DIR,
+                          load_lesson, load_rules)
 from stpaul.rules import check_lesson, summarize
 
 
@@ -60,6 +65,8 @@ def names_the_sunday(words: str, slug: str, meta: dict) -> bool:
     """Do these words say which Sunday? "Looks good" does not."""
     said = f" {_said(words)} "
     day = str(meta.get("date") or slug[:10])
+    if not re.match(r"\d{4}-\d\d-\d\d-", slug):        # a page, not a Sunday
+        return f" {_said(slug)} " in said
     names = [slug[11:].replace("-", " "), day, str(meta.get("liturgical_day") or ""),
              str(meta.get("special_day") or "")]
     try:
@@ -121,7 +128,10 @@ def main() -> int:
         return 2
 
     slug = args.sunday
-    sunday_dir = CONTENT_DIR / slug
+    is_page = (PAGES_DIR / slug / "page.yml").is_file()
+    content_dir = PAGES_DIR if is_page else CONTENT_DIR
+    approvals_dir = PAGE_APPROVALS_DIR if is_page else APPROVALS_DIR
+    sunday_dir = content_dir / slug
     if not sunday_dir.is_dir():
         print(f"No such Sunday: {slug}", file=sys.stderr)
         return 2
@@ -142,7 +152,8 @@ def main() -> int:
 
     digest, _ = content_hash(sunday_dir)
     if args.words:
-        why = in_session_refusal(args, slug, load_lesson(slug).meta, entry, digest)
+        why = in_session_refusal(args, slug, {} if is_page else load_lesson(slug).meta,
+                                 entry, digest)
         if why:
             print(f"Not recorded. {why}", file=sys.stderr)
             return 1
@@ -150,7 +161,7 @@ def main() -> int:
 
     decision = CHANGES_REQUESTED if args.changes_requested else APPROVED
 
-    if decision == APPROVED:
+    if decision == APPROVED and not is_page:
         lesson = load_lesson(slug)
         findings = check_lesson(load_rules(), lesson)
         errors, warnings = summarize(findings)
@@ -173,14 +184,14 @@ def main() -> int:
         reviewer=args.reviewer, role=role, decision=decision,
         content_sha256=digest, note=note, github=github, method=method,
     )
-    record_review(slug, review)
+    record_review(slug, review, content_dir=content_dir, approvals_dir=approvals_dir)
 
     verb = "Approval" if decision == APPROVED else "Changes-requested"
     print(f"\n{verb} recorded for {slug}")
     print(f"  reviewer: {args.reviewer} ({role})")
     print(f"  content:  {digest}")
     print(f"  at:       {review.at}")
-    print(f"\nWritten to approvals/{slug}.approval.json. Commit it.")
+    print(f"\nWritten to approvals/{'pages/' if is_page else ''}{slug}.approval.json. Commit it.")
     print("Any edit to this Sunday's content from here invalidates this review.")
     return 0
 
