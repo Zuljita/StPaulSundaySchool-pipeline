@@ -340,7 +340,7 @@ class SiteRenderTestCase(unittest.TestCase):
         self.assertNotIn("a-page", home)
         self.assertIn("/2026-09-13-a/", nav["past"])
         self.assertIn("/2026-09-27-c/", nav["future"])
-        self.assertIn('href="/a-page/"><span class="top"><span class="date">A &lt;page&gt;<', nav["reference"])
+        self.assertIn('href="/a-page/"><span class="day">A &lt;page&gt;<', nav["reference"])
         self.assertEqual(nav, self.navigation(pages=[("a-page", {"title": "A <page>",
                                                                 "subtitle": "Sub"})]))
 
@@ -361,9 +361,20 @@ class SiteRenderTestCase(unittest.TestCase):
         for html in self.navigation().values():
             self.assertIn(f'href="{site.STYLESHEET_URL}"', html)
 
+    def test_a_lesson_opens_on_the_family_take_home(self):
+        home = next(p for p in self.lesson.pieces if p.type == "family_take_home")
+        words = "\n".join(site._piece_body(self.lesson, home))
+        self.assertIn('class="section"', words)
+        sunday = site.render_sunday(self.lesson, self.digest)
+        self.assertIn(words, sunday)
+        self.assertLess(sunday.index(words), sunday.index("The Text"))
+        self.assertLess(sunday.index("The Text"), sunday.index('id="pieces"'))
+        self.assertIn(words, site.render_piece(self.lesson, home, self.digest))
+
     def test_the_lesson_comes_before_its_downloads(self):
         sunday = site.render_sunday(self.lesson, self.digest)
         self.assertLess(sunday.rindex("/pieces/"), sunday.index("-package.zip"))
+        self.assertLess(sunday.rindex("</section>"), sunday.index(".pdf"))
         for p in self.lesson.pieces:
             html = site.render_piece(self.lesson, p, self.digest)
             self.assertLess(html.rindex('<h2 class="section">'), html.index(".pdf"))
@@ -707,29 +718,38 @@ class GradeFilterTestCase(unittest.TestCase):
 
 
 class PaletteTestCase(unittest.TestCase):
-    """Every colour is a token, and every filled block is legible.
+    """Dark mode is a token swap, and that only holds if every colour is
+    a token.
 
-    The draft banner is why this is a test and not a habit: it once set a
-    literal white over a token that lightened in dark mode, and measured
-    2.3:1 on the one banner whose whole job is to say "Draft proof. Not
-    approved. Do not distribute." The site has had one palette since it
-    took the Base44 app's look, so there is one to check.
+    The draft banner is why this is a test and not a habit. It wrote
+    `color: #fff` literally over `background: var(--red)`. In light that
+    is white on #a81818 and measures 7.5:1. In dark, --red lightens to
+    #ff8a8a so it can still be read as ink on a dark page, the literal
+    white does not move with it, and the pair measures 2.3:1: under the
+    4.5:1 floor, on the one banner whose whole job is to say "Draft
+    proof. Not approved. Do not distribute."
+
+    Nobody reads a stylesheet in two palettes at once, so the shape of
+    that bug is checked as well as the instance.
     """
 
     AA_NORMAL = 4.5
 
     # Every place the stylesheet sets ink on a filled background, as
     # (what it is, ink token, background token). A pair listed here is
-    # checked; a pair not listed is not checked at all,
+    # checked in both palettes; a pair not listed is not checked at all,
     # so a new filled block belongs in this list.
     PAIRS = [
         ("the draft banner", "--draft-ink", "--draft-bg"),
         ("a resting grade chip", "--ink-muted", "--card"),
         ("a hovered grade chip", "--navy", "--tint"),
-        ("the header and the navy buttons", "--on-navy", "--navy"),
-        ("the line under a header", "--on-navy-soft", "--navy"),
-        ("the date strip and the wide button", "--on-navy", "--blue"),
-        ("the day on a card", "--blue", "--card"),
+        ("a section heading and the current lesson", "--on-navy", "--navy"),
+        ("the current lesson, hovered", "--on-navy", "--blue"),
+        ("a header, and the house icon", "--navy", "--paper"),
+        ("the line under a header", "--blue", "--paper"),
+        ("the date strip and the home buttons", "--navy", "--tint"),
+        ("the day on a card", "--navy", "--card"),
+        ("the theme on a card", "--blue", "--card"),
         ("text on a card", "--ink", "--card"),
         ("small print", "--ink-muted", "--paper"),
     ]
@@ -755,20 +775,40 @@ class PaletteTestCase(unittest.TestCase):
         return (hi + 0.05) / (lo + 0.05)
 
     @staticmethod
-    def _palette() -> dict:
-        blocks = re.findall(r":root[^{]*\{([^{}]*)\}", site.STYLESHEET, re.S)
-        assert len(blocks) == 1, "the stylesheet should have exactly one :root block"
-        return dict(re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", blocks[0]))
+    def _palettes() -> tuple[dict, dict]:
+        """The light tokens, and the dark ones resolved over them.
 
-    def test_every_filled_block_is_legible(self):
-        palette = self._palette()
-        for what, ink_token, bg_token in self.PAIRS:
-            ink, bg = palette[ink_token], palette[bg_token]
-            ratio = self._contrast(ink, bg)
-            self.assertGreaterEqual(
-                ratio, self.AA_NORMAL,
-                f"{what} sets {ink.strip()} on {bg.strip()}, which is "
-                f"{ratio:.2f}:1. WCAG AA asks {self.AA_NORMAL}:1.")
+        Dark redefines only what it changes, which is the point of the
+        swap and also how a pair can come apart: inherit the background
+        and override the ink, or the reverse, and the two stop agreeing.
+        Resolving the way the cascade does is what makes that visible.
+        """
+        css = site.STYLESHEET
+        dark_at = css.index("@media (prefers-color-scheme: dark)")
+        light: dict[str, str] = {}
+        dark: dict[str, str] = {}
+        for block in re.finditer(r":root[^{]*\{([^{}]*)\}", css, re.S):
+            into = dark if block.start() > dark_at else light
+            into.update(re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", block.group(1)))
+        self_check = light and dark
+        assert self_check, "the stylesheet no longer has two :root blocks"
+        return light, {**light, **dark}
+
+    def test_every_filled_block_is_legible_in_both_palettes(self):
+        for name, palette in zip(("light", "dark"), self._palettes()):
+            for what, ink_token, bg_token in self.PAIRS:
+                for token in (ink_token, bg_token):
+                    self.assertIn(
+                        token, palette,
+                        f"the {name} palette has no {token}, so {what} is "
+                        f"taking a colour from somewhere this cannot check.")
+                ink, bg = palette[ink_token], palette[bg_token]
+                ratio = self._contrast(ink, bg)
+                self.assertGreaterEqual(
+                    ratio, self.AA_NORMAL,
+                    f"in {name}, {what} sets {ink.strip()} on {bg.strip()}, "
+                    f"which is {ratio:.2f}:1. WCAG AA asks "
+                    f"{self.AA_NORMAL}:1 for text this size.")
 
     def test_every_token_a_rule_asks_for_is_defined(self):
         """A var() naming nothing is silent.
@@ -778,17 +818,29 @@ class PaletteTestCase(unittest.TestCase):
         the muted grey it was written for. Nothing errors, nothing logs,
         and the page looks close enough to right that it stayed that way.
         """
+        light, dark = self._palettes()
         used = set(re.findall(r"var\(\s*(--[\w-]+)", site.STYLESHEET))
-        self.assertEqual(sorted(used - set(self._palette())), [])
+        for name, palette in (("light", light), ("dark", dark)):
+            missing = sorted(used - set(palette))
+            self.assertEqual(
+                missing, [],
+                f"the {name} palette never defines {missing}, so every rule "
+                f"asking for it silently falls back to an inherited value.")
 
     def test_no_colour_is_written_outside_the_palette(self):
-        """Only the :root block may name a colour, so every colour on the
-        site is one this case can check."""
+        """Only the two :root blocks may name a colour.
+
+        A literal in a rule does not move when the palette does, so it is
+        correct in one mode and unreviewed in the other. Anything that
+        needs a colour needs a token, including a shadow.
+        """
         stripped = re.sub(r":root[^{]*\{[^{}]*\}", "", site.STYLESHEET, flags=re.S)
         stray = re.findall(r"#[0-9a-fA-F]{3,8}\b|\brgba?\(", stripped)
         self.assertEqual(
             stray, [],
-            f"{stray} is written into a rule rather than taken from a token.")
+            f"{stray} is written into a rule rather than taken from a "
+            f"token, so it stays put when the palette flips. Add a token "
+            f"to both :root blocks and use it.")
 
 
 class ReproducibleOutputTestCase(unittest.TestCase):
