@@ -121,9 +121,16 @@ def _inline(text: str) -> str:
     out = _esc(text)
     out = _BOLD.sub(r"<strong>\1</strong>", out)
     out = _ITALIC.sub(r"<em>\1</em>", out)
-    return _BLANK.sub(
+    out = _BLANK.sub(
         lambda m: f'<span class="blank" style="width: {len(m.group()) * 0.5:g}em;"></span>',
         out)
+    # A wide gap sets choices apart ("Circle one: THIS   THAT"). It is kept,
+    # and a choice is not broken across lines.
+    first, *more = re.split(r"(?<=\S) {3,}(?=\S)", out)
+    if not more or any(t.count("<") != t.count(">") or "<strong>" in t or "<em>" in t
+                       for t in (first, *more)):
+        return out
+    return first + "".join(f' <span class="choice">{t}</span>' for t in more)
 
 
 def _broken(text: str) -> str:
@@ -763,6 +770,7 @@ strong { font-weight: var(--weight-strong); }
   height: calc(var(--writing-height) + var(--stack-md));
 }
 
+.choice { white-space: nowrap; margin-left: 2em; }
 .blank {
   display: inline-block;
   max-width: 100%;

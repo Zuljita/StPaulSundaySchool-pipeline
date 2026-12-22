@@ -42,6 +42,10 @@ class WhatAParagraphIs(unittest.TestCase):
     def test_a_wholly_bold_paragraph_is_a_prompt(self):
         self.assertIn('class="lead"', sheet._set("**What is invented here?**"))
 
+    def test_choices_to_circle_stand_apart(self):
+        html = sheet._set("Circle one: THIS ONE   THAT ONE")
+        self.assertIn('THIS ONE <span class="choice">THAT ONE</span>', html)
+
     def test_an_ordinary_paragraph_is_left_a_paragraph(self):
         self.assertEqual(sheet._set("Invented words."), "<p>Invented words.</p>")
 
