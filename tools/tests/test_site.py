@@ -189,7 +189,7 @@ class SiteRenderTestCase(unittest.TestCase):
         """
         allowed = re.compile(
             r"</?(?:!doctype|html|head|meta|title|link|script|body|div|p|h1|h2|h3|"
-            r"a|span|ul|li|strong|em|br|blockquote|footer|button|nav)\b[^<]*?>",
+            r"a|span|ul|li|strong|em|br|blockquote|footer|button|nav|svg|path)\b[^<]*?>",
             re.I)
         for name, html in self.written().items():
             if not name.endswith(".html"):
@@ -298,45 +298,69 @@ class SiteRenderTestCase(unittest.TestCase):
         {"slug": "2026-09-27-c", "date": "2026-09-27", "liturgical_day": "Coming"},
     ]
 
-    def order(self, as_of):
-        html = site.render_index(self.ENTRIES, as_of=as_of)
-        return re.findall(r'class="day"[^>]*>([^<]+)<', html)
+    def names(self, as_of, entries=None):
+        current, past, future = site.arrange(entries or self.ENTRIES, as_of)
+        name = lambda e: e["liturgical_day"]
+        return name(current), [name(e) for e in past], [name(e) for e in future]
 
-    def test_the_lesson_in_use_comes_first_not_the_newest_one(self):
-        """Sorting by date alone put a Sunday nobody has taught yet above
-        the one being taught now. What a reader wants first is the lesson
-        in use; what is coming follows it, and what is finished falls
-        below both.
-        """
-        self.assertEqual(self.order(_dt.date(2026, 9, 23)),
-                         ["InUse", "Coming", "Taught"])
+    def test_the_lesson_in_use_is_current_and_the_others_are_filed(self):
+        self.assertEqual(self.names(_dt.date(2026, 9, 23)), ("InUse", ["Taught"], ["Coming"]))
 
-    def test_a_sunday_stays_first_for_the_whole_week_after_it_is_taught(self):
+    def test_a_sunday_stays_current_for_the_whole_week_after_it_is_taught(self):
         """The family take-home is worked through at home all week.
         Demoting it on Monday buries a sheet a family is still using.
         """
         for day in range(20, 27):            # the Sunday through Saturday
             as_of = _dt.date(2026, 9, day)
-            self.assertEqual(self.order(as_of)[0], "InUse",
-                             f"as_of {as_of} did not keep the lesson in use "
-                             f"at the top")
+            self.assertEqual(self.names(as_of)[0], "InUse", f"as_of {as_of}")
+
+    def test_after_a_gap_the_next_lesson_is_current_not_an_old_one(self):
+        later = self.ENTRIES + [{"slug": "2026-12-27-d", "date": "2026-12-27",
+                                 "liturgical_day": "Next"}]
+        self.assertEqual(self.names(_dt.date(2026, 12, 22), later),
+                         ("Next", ["Coming", "InUse", "Taught"], []))
+        self.assertEqual(self.names(_dt.date(2027, 6, 1), later)[0], "Next",
+                         "with nothing coming, the last one taught stays")
 
     def test_an_undated_sunday_goes_last_rather_than_being_guessed_at(self):
         entries = self.ENTRIES + [{"slug": "no-date", "liturgical_day": "Undated"}]
-        html = site.render_index(entries, as_of=_dt.date(2026, 9, 23))
-        order = re.findall(r'class="day"[^>]*>([^<]+)<', html)
-        self.assertEqual(order[-1], "Undated")
+        self.assertEqual(self.names(_dt.date(2026, 9, 23), entries)[1], ["Taught", "Undated"])
 
-    def test_the_front_page_is_byte_identical_for_the_same_day(self):
-        """render/ may not read a clock, so the date is an argument and
-        two renders of one day must not differ."""
-        as_of = _dt.date(2026, 9, 23)
-        self.assertEqual(site.render_index(self.ENTRIES, as_of=as_of),
-                         site.render_index(self.ENTRIES, as_of=as_of))
+    def navigation(self, **k):
+        return site.render_navigation(self.ENTRIES, as_of=_dt.date(2026, 9, 23), **k)
 
-    def test_an_empty_front_page_says_so_rather_than_breaking(self):
-        self.assertIn("No lessons",
-                      site.render_index([], as_of=_dt.date(2026, 9, 23)))
+    def test_the_home_screen_leads_to_the_lesson_and_three_places(self):
+        nav = self.navigation(pages=[("a-page", {"title": "A <page>", "subtitle": "Sub"})])
+        self.assertEqual(sorted(nav), ["", "future", "past", "reference"])
+        home = nav[""]
+        spots = [home.index(x) for x in ('class="current" href="/2026-09-20-b/"', 'href="/past/"',
+                                         'href="/future/"', 'href="/reference/"')]
+        self.assertEqual(spots, sorted(spots))
+        self.assertNotIn("a-page", home)
+        self.assertIn("/2026-09-13-a/", nav["past"])
+        self.assertIn("/2026-09-27-c/", nav["future"])
+        self.assertIn('href="/a-page/">A &lt;page&gt;</a>', nav["reference"])
+        self.assertEqual(nav, self.navigation(pages=[("a-page", {"title": "A <page>",
+                                                                "subtitle": "Sub"})]))
+
+    def test_every_page_opens_with_the_way_home(self):
+        pages = [h for n, h in self.written().items() if n.endswith(".html")]
+        for html in (*pages, *self.navigation().values()):
+            body = html[html.index("<body>"):]
+            self.assertLess(body.index('class="homebar"'), body.index('class="wrap"'))
+            self.assertIn('<a href="/"><svg', body)
+
+    def test_the_lesson_comes_before_its_downloads(self):
+        sunday = site.render_sunday(self.lesson, self.digest)
+        self.assertLess(sunday.rindex("/pieces/"), sunday.index("-package.zip"))
+        for p in self.lesson.pieces:
+            html = site.render_piece(self.lesson, p, self.digest)
+            self.assertLess(html.rindex('<h2 class="section">'), html.index(".pdf"))
+
+    def test_an_empty_site_says_so_rather_than_breaking(self):
+        nav = site.render_navigation([], as_of=_dt.date(2026, 9, 23))
+        self.assertIn("No lessons", nav[""])
+        self.assertIn("No future lessons", nav["future"])
 
     def test_no_artwork_credit_is_invented(self):
         """A missing credit gets no line, not one this renderer wrote."""
@@ -1035,14 +1059,11 @@ class PublishGateTestCase(unittest.TestCase):
         lesson taught that morning, so assert the Sunday itself.
         """
         late = _dt.datetime(2026, 9, 27, 23, 0)          # the Sunday, late
-        html = site.render_index(
-            [{"slug": "2026-09-27-c", "date": "2026-09-27",
-              "liturgical_day": "ThisWeek"},
-             {"slug": "2026-10-04-d", "date": "2026-10-04",
-              "liturgical_day": "NextWeek"}],
-            as_of=self.publish_site.week_date(late))
-        order = re.findall(r'class="day"[^>]*>([^<]+)<', html)
-        self.assertEqual(order[0], "ThisWeek",
+        current, _, _ = site.arrange(
+            [{"slug": "2026-09-27-c", "date": "2026-09-27"},
+             {"slug": "2026-10-04-d", "date": "2026-10-04"}],
+            self.publish_site.week_date(late))
+        self.assertEqual(current["slug"], "2026-09-27-c",
                          "a late Sunday started the next week early")
 
     def build(self, *, approved=True, draft=False, source=None):
@@ -1173,14 +1194,14 @@ class PageTestCase(unittest.TestCase):
         self.approve("a-levels")
         self.approve("b-overview")
         ready, waiting = self.publish_site.approved_pages(**self.dirs)
-        self.assertEqual([p["slug"] for p in ready], ["b-overview", "a-levels"])
+        self.assertEqual([p["slug"] for p in ready], ["a-levels", "b-overview"])
         f = self.tmp / "pages" / "a-levels" / "page.yml"
         f.write_text(f.read_text(encoding="utf-8").replace("short", "long"), encoding="utf-8")
         ready, waiting = self.publish_site.approved_pages(**self.dirs)
         self.assertEqual([p["slug"] for p in ready], ["b-overview"])
         self.assertEqual(waiting[0][0], "a-levels")
 
-    def test_staging_writes_the_pages_and_the_front_page_links_them(self):
+    def test_staging_writes_the_pages_and_the_reference_shelf_links_them(self):
         from unittest.mock import patch
         self.approve("a-levels")
         pages, _ = self.publish_site.approved_pages(**self.dirs)
@@ -1188,7 +1209,8 @@ class PageTestCase(unittest.TestCase):
         with patch.object(self.publish_site, "as_of_date", return_value=_dt.date(2026, 1, 4)):
             self.publish_site.stage([], out, pages)
         self.assertIn("An invented notice.", (out / "a-levels" / "index.html").read_text(encoding="utf-8"))
-        self.assertIn('href="/a-levels/"', (out / "index.html").read_text(encoding="utf-8"))
+        self.assertIn('href="/a-levels/"',
+                      (out / "reference" / "index.html").read_text(encoding="utf-8"))
         self.assertIn('"/a-levels/"', (out / "sw.js").read_text(encoding="utf-8"))
 
     def test_the_overview_links_only_what_is_published(self):

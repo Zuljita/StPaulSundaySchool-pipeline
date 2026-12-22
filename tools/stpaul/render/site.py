@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import html
 import json
-from datetime import date
+from datetime import date, timedelta
 import re
 from pathlib import Path
 
@@ -57,6 +57,10 @@ HANDOUT_ROOT = "/handouts"
 
 # The captions under a piece's picture. The site's words, not the
 # lesson's, and named here so fidelity.py can know them as such.
+# The button on every page, and the link to the printable at the foot of one.
+HOME_LABEL = "Home"
+PDF_LABEL = "Download the PDF"
+
 PICTURE_CAPTION = "Tap the picture to see it full size."
 COLORING_CAPTION = "The coloring sheet. The PDF prints it full page."
 
@@ -439,24 +443,83 @@ footer .colophon {
   padding: 0.6rem 1rem;
 }
 
-/* --- the pages that belong to no one Sunday ----------------------- */
+/* --- home -------------------------------------------------------- */
 
-.program { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 1.5rem; }
-.program a {
-  flex: 1 1 12rem;
+/* On every page, and it stays put: wherever a reader has scrolled to,
+   the way home is in the upper left corner. */
+html { scroll-padding-top: 3.5rem; }
+.homebar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  border-bottom: 1px solid var(--hairline-soft);
+  padding: 0.4rem 0.75rem;
+}
+.homebar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
   font-family: var(--font-label);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: var(--track-label);
   text-transform: uppercase;
-  text-align: center;
+  text-decoration: none;
+  color: var(--navy);
+}
+.homebar a:hover, .homebar a:focus-visible { background: var(--tint); }
+.homebar svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linejoin: round; }
+
+.current {
+  display: block;
   text-decoration: none;
   color: var(--paper);
   background: var(--navy);
-  border-radius: 2px;
-  padding: 0.8rem 1rem;
+  border-radius: 4px;
+  padding: 1.5rem 1.4rem 1.6rem;
 }
-.program a:hover, .program a:focus-visible { background: var(--blue); }
+.current:hover, .current:focus-visible { background: var(--blue); color: var(--paper); }
+.current span { display: block; }
+.current .label, .current .when {
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+}
+.current .title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 8vw, 2.75rem);
+  line-height: 1.05;
+  margin: 0.6rem 0 0.5rem;
+}
+.current .about { font-family: var(--font-display); font-style: italic; font-size: 1.375rem;
+  line-height: 1.25; margin-top: 0.7rem; }
+
+.program { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0.6rem 0 0; }
+.program a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.4rem;
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  text-decoration: none;
+  color: var(--navy);
+  background: var(--tint);
+  border: 1px solid var(--blue-light);
+  border-radius: 4px;
+}
+.program a:hover, .program a:focus-visible { border-color: var(--navy); }
 
 /* On the overview only some Sundays open, so those say so. */
 .sundays.year a.day { text-decoration: underline; text-decoration-thickness: 1px; }
@@ -638,6 +701,10 @@ def _shell(title: str, body: list[str], *, draft: bool) -> str:
         "</head>",
         "<body>",
         *banner,
+        '<nav class="homebar" aria-label="Home"><a href="/">'
+        '<svg viewBox="0 0 24 24" aria-hidden="true">'
+        '<path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h5v-6h3v6h5V9.5"/></svg>'
+        f'<span>{HOME_LABEL}</span></a></nav>',
         '<div class="wrap">',
         *body,
         # Hidden until beforeinstallprompt fires. See REGISTER_SW.
@@ -709,6 +776,10 @@ def piece_filename(piece: Piece) -> str:
     return f"{piece.order:02d}-{piece.id}.html"
 
 
+def _pdf_name(piece: Piece, draft: bool) -> str:
+    return f"{piece.order:02d}-{piece.id}" + ("-DRAFT" if draft else "") + ".pdf"
+
+
 def _church(lesson: Lesson) -> str:
     return str(lesson.meta.get("church") or "St. Paul Lutheran Church, Austin")
 
@@ -718,7 +789,14 @@ def _day_title(lesson: Lesson) -> str:
 
 
 def _date_display(lesson: Lesson) -> str:
-    return str(lesson.meta.get("date_display") or lesson.meta.get("date") or "")
+    if lesson.meta.get("date_display"):
+        return str(lesson.meta["date_display"])
+    day = str(lesson.meta.get("date") or "")
+    try:
+        d = date.fromisoformat(day)
+    except ValueError:
+        return day
+    return f"{d:%B} {d.day}, {d.year}"
 
 
 def _level_groups(lesson: Lesson) -> list[tuple[str, str, list[Piece]]]:
@@ -839,6 +917,10 @@ def render_piece(lesson: Lesson, piece: Piece, source_hash: str,
         body.append(f'<h2 class="section">{_esc(section.heading)}</h2>')
         body.extend(_render_body(section.body))
 
+    # After the piece, never ahead of it: this page is for reading.
+    body.append(f'<p class="package"><a href="{HANDOUT_ROOT}/{_esc(lesson.slug)}/'
+                f'{_esc(_pdf_name(piece, draft))}">{PDF_LABEL}</a></p>')
+
     body += _colophon(lesson, source_hash)
     return _shell(f"{title} · {_day_title(lesson)}", body, draft=draft)
 
@@ -898,21 +980,12 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
 
     body.append('<h2 class="section">The Pieces</h2>')
 
-    # The whole week in one file, for a teacher who does not want
-    # twenty-four downloads. Named to match what package.write() built.
-    zip_name = f"{lesson.slug}-package" + ("-DRAFT" if draft else "") + ".zip"
-    body.append(
-        f'<p class="package"><a href="{HANDOUT_ROOT}/{_esc(lesson.slug)}/'
-        f'{_esc(zip_name)}">Download the whole week</a> '
-        f'<span class="note">every handout, in one archive</span></p>')
-
     body.append(f'<div class="levels" id="{PIECES_ID}">')
     for key, heading, pieces in groups:
         body += [f'<div class="level" id="level-{_esc(key)}">'
                  f'<h3>{_esc(heading)}</h3>',
                  '<ul class="pieces">']
         for p in pieces:
-            stem = f"{p.order:02d}-{p.id}" + ("-DRAFT" if draft else "")
             # Which piece this is, not what the lesson is called. Every
             # piece in a Sunday carries the lesson's title, so keying the
             # link on the title printed one phrase down the whole list and
@@ -930,11 +1003,20 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
                 # and a Word file was a second, editable copy of approved text
                 # with nothing holding it to the approved bytes.
                 f'<span class="dl"><a href="{HANDOUT_ROOT}/{_esc(lesson.slug)}/'
-                f'{_esc(stem)}.pdf">PDF</a></span>',
+                f'{_esc(_pdf_name(p, draft))}">PDF</a></span>',
                 "</li>",
             ]
         body += ["</ul>", "</div>"]
     body.append("</div>")
+
+    # The lesson first, the files to download after it.
+    # The whole week in one file, for a teacher who does not want
+    # twenty-four downloads. Named to match what package.write() built.
+    zip_name = f"{lesson.slug}-package" + ("-DRAFT" if draft else "") + ".zip"
+    body.append(
+        f'<p class="package"><a href="{HANDOUT_ROOT}/{_esc(lesson.slug)}/'
+        f'{_esc(zip_name)}">Download the whole week</a> '
+        f'<span class="note">every handout, in one archive</span></p>')
 
     body += _colophon(lesson, source_hash)
     return _shell(_day_title(lesson), body, draft=draft)
@@ -950,7 +1032,7 @@ def _page_shell(page: dict, source_hash: str, main: list[str], *, draft: bool,
     ]
     if page.get("subtitle"):
         body.append(f'<p class="meta"><span>{_esc(page["subtitle"])}</span></p>')
-    body += ["</div>", '<a class="backlink" href="/">All lessons</a>']
+    body += ["</div>", '<a class="backlink" href="/reference/">Reference</a>']
     if page.get("intro"):
         body.append(f"<p>{_paragraph(str(page['intro']))}</p>")
     body += main
@@ -1017,86 +1099,115 @@ def render_page(page: dict, source_hash: str, *, published: list[dict] = (),
     return _page_shell(page, source_hash, main, draft=draft, church=church)
 
 
-def render_index(entries: list[dict], *, as_of: date, pages: list[tuple[str, str]] = (),
-                 church: str = "St. Paul Lutheran Church, Austin") -> str:
-    """The site's front page: this week's Sunday, then what is coming,
-    then everything already taught.
+def arrange(entries: list[dict], as_of: date) -> tuple[dict | None, list[dict], list[dict]]:
+    """(the current lesson, past lessons, future lessons).
 
     `entries` are the `site-entry.json` files written beside each built
-    Sunday, so the list is assembled from build output rather than from a
-    second read of `content/`.
+    Sunday, so this reads build output and never `content/`.
 
     WHY THE DATE IS AN ARGUMENT
 
     `as_of` is passed in and never read from a clock here. Everything
-    under render/ has to produce the same bytes from the same inputs, and
-    a front page that quietly reordered itself between two builds would
-    break that on the one file most likely to be compared. The caller
-    decides what day it is; publish_site.py is where that decision lives,
-    because that is where the church's timezone is known.
+    under render/ has to produce the same bytes from the same inputs. The
+    caller decides what day it is; publish_site.py is where that decision
+    lives, because that is where the church's timezone is known.
 
-    WHY A SUNDAY STAYS CURRENT ALL WEEK
+    WHICH LESSON IS CURRENT
 
-    Sorting by date alone put a Sunday nobody has taught yet above the
-    one being taught now. What a reader wants first is the lesson in use,
-    and it stays in use for the whole week after it is taught: the family
-    take-home is worked through at home, so demoting it on Monday buries
-    a sheet a family is still in the middle of.
+    A Sunday stays current for the whole week after it is taught: the
+    family take-home is worked through at home, so demoting it on Monday
+    buries a sheet a family is still in the middle of. After that week it
+    gives way to the next one on the site. Without that limit, a run of
+    Sundays not on the site left September's lesson current at Christmas.
+    When nothing is coming, the last one taught stays.
 
-    So the current Sunday is the latest one on or before `as_of`, which
-    holds it at the top until `as_of` reaches the next one.
+    Past lessons run newest first, future ones soonest first. A Sunday
+    with no date cannot be placed in the year, so it goes last in the past
+    rather than being guessed at.
     """
-    body = [
-        '<div class="masthead">',
-        *_masthead(church),
-        "<h1>Sunday School</h1>",
-        '<p class="meta"><span>Lessons and handouts</span></p>',
-        "</div>",
-    ]
-    if pages:
-        body += ['<nav class="program" aria-label="The whole program">',
-                 *(f'<a href="/{_esc(slug)}/">{_esc(title)}</a>' for slug, title in pages),
-                 "</nav>"]
-
     def key(e: dict) -> tuple[str, str]:
         return (str(e.get("date", "")), str(e.get("slug", "")))
 
-    cutoff = as_of.isoformat()
-    dated = [e for e in entries if str(e.get("date", ""))]
-
-    # Ascending, so the last element on or before the cutoff is the one
-    # in use and everything before it has already been taught.
-    taught = sorted((e for e in dated if str(e["date"]) <= cutoff), key=key)
-    coming = sorted((e for e in dated if str(e["date"]) > cutoff), key=key)
-
-    current = taught[-1:]
-    earlier = list(reversed(taught[:-1]))
-
-    # A Sunday with no date cannot be placed in the year at all, so it
-    # goes last rather than being guessed at.
+    today = as_of.isoformat()
+    week_ago = (as_of - timedelta(days=6)).isoformat()
+    dated = sorted((e for e in entries if str(e.get("date", ""))), key=key)
     undated = sorted((e for e in entries if not str(e.get("date", ""))), key=key)
+    past = [e for e in dated if str(e["date"]) <= today]
+    future = [e for e in dated if str(e["date"]) > today]
 
-    ordered = current + coming + earlier + undated
+    current = None
+    if past and (str(past[-1]["date"]) >= week_ago or not future):
+        current = past.pop()
+    elif future:
+        current = future.pop(0)
+    return current, list(reversed(past)) + undated, future
 
-    if not ordered:
-        body.append("<p>No lessons have been published yet.</p>")
+
+def _nav_page(title: str, main: list[str], church: str, meta: str = "") -> str:
+    body = ['<div class="masthead">', *_masthead(church), f"<h1>{_esc(title)}</h1>"]
+    if meta:
+        body.append(f'<p class="meta"><span>{_esc(meta)}</span></p>')
+    return _shell(title, [*body, "</div>", *main], draft=False)
+
+
+def _lesson_list(entries: list[dict], none: str) -> list[str]:
+    if not entries:
+        return [f"<p>{_esc(none)}</p>"]
+    out = ['<ul class="sundays">']
+    for e in entries:
+        slug = str(e.get("slug", ""))
+        meta = [str(e[k]) for k in ("date_display", "gospel") if e.get(k)]
+        out += [
+            "<li>",
+            f'<a class="day" href="/{_esc(slug)}/">{_esc(e.get("liturgical_day") or slug)}</a>',
+            '<p class="meta">' + "".join(f"<span>{_esc(x)}</span>" for x in meta) + "</p>",
+        ]
+        if e.get("theme"):
+            out.append(f'<p class="theme">{_inline(str(e["theme"]))}</p>')
+        out.append("</li>")
+    return [*out, "</ul>"]
+
+
+def render_navigation(entries: list[dict], *, as_of: date, pages: list[tuple[str, dict]] = (),
+                      church: str = "St. Paul Lutheran Church, Austin") -> dict[str, str]:
+    """The home screen and the three it leads to, by the path each is
+    served at. `pages` are (slug, page.yml) for the reference shelf."""
+    current, past, future = arrange(entries, as_of)
+
+    if current is None:
+        home = ["<p>No lessons have been published yet.</p>"]
     else:
-        body.append('<ul class="sundays">')
-        for e in ordered:
-            slug = str(e.get("slug", ""))
-            meta = [str(e[k]) for k in ("date_display", "gospel", "translation") if e.get(k)]
-            body += [
-                "<li>",
-                f'<a class="day" href="/{_esc(slug)}/">'
-                f'{_esc(e.get("liturgical_day") or slug)}</a>',
-                '<p class="meta">' + "".join(f"<span>{_esc(x)}</span>" for x in meta) + "</p>",
-            ]
-            if e.get("theme"):
-                body.append(f'<p class="theme">{_inline(str(e["theme"]))}</p>')
-            body.append("</li>")
-        body.append("</ul>")
+        slug = str(current.get("slug", ""))
+        when = " · ".join(str(current[k]) for k in ("date_display", "gospel") if current.get(k))
+        home = [f'<a class="current" href="/{_esc(slug)}/">',
+                '<span class="label">Current Lesson</span>',
+                f'<span class="title">{_esc(current.get("liturgical_day") or slug)}</span>',
+                f'<span class="when">{_esc(when)}</span>']
+        if current.get("theme"):
+            home.append(f'<span class="about">{_inline(str(current["theme"]))}</span>')
+        home.append("</a>")
+    home += ['<nav class="program" aria-label="Lessons and reference">',
+             '<a href="/past/">Past Lessons</a>',
+             '<a href="/future/">Future Lessons</a>',
+             '<a href="/reference/">Reference</a>',
+             "</nav>"]
 
-    return _shell("Sunday School", body, draft=False)
+    shelf = ['<ul class="sundays">'] if pages else ["<p>Nothing here yet.</p>"]
+    for slug, page in pages:
+        shelf += ["<li>", f'<a class="day" href="/{_esc(slug)}/">{_esc(page["title"])}</a>']
+        if page.get("subtitle"):
+            shelf.append(f'<p class="meta"><span>{_esc(page["subtitle"])}</span></p>')
+        shelf.append("</li>")
+    if pages:
+        shelf.append("</ul>")
+
+    return {
+        "": _nav_page("Sunday School", home, church, "Lessons and handouts"),
+        "past": _nav_page("Past Lessons", _lesson_list(past, "No past lessons yet."), church),
+        "future": _nav_page("Future Lessons", _lesson_list(
+            future, "No future lessons are ready yet."), church),
+        "reference": _nav_page("Reference", shelf, church),
+    }
 
 
 def index_entry(lesson: Lesson, source_hash: str) -> dict:
