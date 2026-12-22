@@ -249,6 +249,7 @@ def _precache(cands: list[dict], pages: list[dict] = ()) -> list[str]:
         "/reference/",
         STYLESHEET_URL,
         "/assets/logo.png",
+        "/assets/logo-gold.png",
         "/manifest.webmanifest",
         "/assets/icon-192.png",
         "/assets/icon-512.png",

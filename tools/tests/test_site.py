@@ -190,7 +190,7 @@ class SiteRenderTestCase(unittest.TestCase):
         """
         allowed = re.compile(
             r"</?(?:!doctype|html|head|meta|title|link|script|body|div|p|h1|h2|h3|"
-            r"a|span|ul|li|strong|em|br|blockquote|footer|button|nav|svg|path|header|section|img|figure|figcaption)\b[^<]*?>",
+            r"a|span|ul|li|strong|em|br|blockquote|footer|button|nav|svg|path|header|section|img|figure|figcaption|picture|source)\b[^<]*?>",
             re.I)
         for name, html in self.written().items():
             if not name.endswith(".html"):
@@ -334,7 +334,7 @@ class SiteRenderTestCase(unittest.TestCase):
         nav = self.navigation(pages=[("a-page", {"title": "A <page>", "subtitle": "Sub"})])
         self.assertEqual(sorted(nav), ["", "future", "past", "reference"])
         home = nav[""]
-        spots = [home.index(x) for x in ('class="card current" href="/2026-09-20-b/"', 'href="/past/"',
+        spots = [home.index(x) for x in ('class="panel current" href="/2026-09-20-b/"', 'href="/past/"',
                                          'href="/future/"', 'href="/reference/"')]
         self.assertEqual(spots, sorted(spots))
         self.assertNotIn("a-page", home)
@@ -351,7 +351,7 @@ class SiteRenderTestCase(unittest.TestCase):
                      *nav.values()):
             body = html[html.index("<body>"):]
             self.assertLess(body.index('class="homebar"'), body.index("<header"))
-            self.assertIn('<a href="/" aria-label="Home"><svg width="22" height="22"', body)
+            self.assertIn('<a href="/" aria-label="Home"><svg width="20" height="20"', body)
 
     def test_a_page_never_meets_a_stylesheet_it_was_not_built_with(self):
         """A phone kept the old stylesheet for an hour, and the new house
@@ -741,17 +741,19 @@ class PaletteTestCase(unittest.TestCase):
     # so a new filled block belongs in this list.
     PAIRS = [
         ("the draft banner", "--draft-ink", "--draft-bg"),
-        ("a resting grade chip", "--ink-muted", "--card"),
-        ("a hovered grade chip", "--navy", "--tint"),
-        ("a section heading and the current lesson", "--on-navy", "--navy"),
-        ("the current lesson, hovered", "--on-navy", "--blue"),
-        ("a header, and the house icon", "--navy", "--paper"),
-        ("the line under a header", "--blue", "--paper"),
-        ("the date strip and the home buttons", "--navy", "--tint"),
-        ("the day on a card", "--navy", "--card"),
-        ("the theme on a card", "--blue", "--card"),
-        ("text on a card", "--ink", "--card"),
-        ("small print", "--ink-muted", "--paper"),
+        ("text on the page", "--ink", "--surface"),
+        ("small print on the page", "--ink-muted", "--surface"),
+        ("a link on the page", "--brand", "--surface"),
+        ("a tile, a chip or a card", "--ink", "--raised"),
+        ("small print on a card", "--ink-muted", "--raised"),
+        ("a lesson's name on a card", "--brand", "--raised"),
+        ("a hovered card", "--brand", "--control"),
+        ("small print on a hovered card", "--ink-muted", "--control"),
+        ("the panel's text", "--on-panel", "--panel"),
+        ("the panel's title", "--apricot", "--panel"),
+        ("the button in the panel", "--on-control", "--control"),
+        ("a download button, and the chip you are on", "--on-brand", "--brand"),
+        ("the Law's label", "--crimson", "--surface"),
     ]
 
     @staticmethod
@@ -1296,7 +1298,7 @@ class PictureTestCase(unittest.TestCase):
         self.assertIn('<a href="/%s/pieces/14-teaching-picture.html"><img' % SLUG, sunday)
         self.assertIn(f'<a href="{plate}"><img src="{plate}"', pieces["teaching-picture"])
         self.assertIn("art/craft.svg", pieces["prek-teacher-guide"])
-        self.assertNotIn("<img src=\"/", pieces["family-take-home"])
+        self.assertNotIn("/art/", pieces["family-take-home"])
         written = sheet.write_assets(self.tmp / "handouts", lesson)
         self.assertTrue(any(w.as_posix().endswith(f"{sheet.ASSET_DIR}/art/plate.webp") for w in written))
 
