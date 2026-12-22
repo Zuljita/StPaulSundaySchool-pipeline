@@ -43,7 +43,7 @@ LABELS = [
     "St. Paul Sunday School", "Sunday School", "Draft do not distribute",
     "The Text", "The Holy Gospel", "Hymn", "Memory Work", "The Law",
     "The Gospel", "Law and Gospel in This Text", "min", "ESV",
-    "Page", "of",
+    "Page", "of", "Piece", "Season of",
     # The site's own chrome.
     "All the pieces for this Sunday", "Add to home screen",
     "Draft proof. Not approved. Do not distribute.", "Artwork", "Source",
@@ -99,7 +99,8 @@ def furniture(lesson: Lesson, piece: Piece) -> list[list[str]]:
                           "attribution", "church")
               for s in _strings(m.get(k))]
     own = [site._church(lesson), piece.title, piece_heading(lesson, piece), sheet._chip_text(lesson, piece),
-           PIECE_LABELS.get(piece.type, ""), *sheet._meta(lesson), sheet._season(lesson)[0]]
+           PIECE_LABELS.get(piece.type, ""), *sheet._meta(lesson), sheet._season(lesson)[0],
+           sheet._short_date(lesson)]
     return [w for w in (_words(html.unescape(t)) for t in [*LABELS, *own, *shared]) if w]
 
 

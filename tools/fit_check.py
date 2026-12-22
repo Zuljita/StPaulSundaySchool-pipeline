@@ -68,11 +68,21 @@ function measure(doc, name) {
       const pb = page.getBoundingClientRect().bottom;
       footOver = Math.round((fb - pb) * 100) / 100;
     }
+    // A line printed over the footer is inside the page box, so it is
+    // looked for by itself.
+    let onFoot = 0;
+    if (foot && inner) {
+      const top = foot.getBoundingClientRect().top;
+      inner.querySelectorAll(':scope > :not(footer), p, li, .tint, .navy, .art').forEach(el => {
+        if (foot.contains(el)) return;
+        for (const r of el.getClientRects()) onFoot = Math.max(onFoot, Math.round((r.bottom - top) * 100) / 100);
+      });
+    }
     let widest = 0;
-    page.querySelectorAll('.frame, .rail, .stack, .scripture').forEach(el => {
+    page.querySelectorAll('.frame, .rail, .stack, .scripture, .cols, .bands').forEach(el => {
       widest = Math.max(widest, el.scrollWidth - el.clientWidth);
     });
-    out.push({sheet: name, page: i + 1, over, footOver, sideways: widest});
+    out.push({sheet: name, page: i + 1, over, footOver, onFoot, sideways: widest});
   });
   return out;
 }
@@ -157,6 +167,9 @@ def main() -> int:
         if r["footOver"] > TOLERANCE_PX:
             bad.append(f"{r['sheet']} page {r['page']}: the footer sits {r['footOver']}px "
                        f"past the foot of the sheet.")
+        if r["onFoot"] > TOLERANCE_PX:
+            bad.append(f"{r['sheet']} page {r['page']}: content runs {r['onFoot']}px "
+                       f"over the footer.")
         if r["sideways"] > TOLERANCE_PX:
             bad.append(f"{r['sheet']} page {r['page']}: {r['sideways']}px of content "
                        f"runs off the side. A squeezed multi-column block does this.")

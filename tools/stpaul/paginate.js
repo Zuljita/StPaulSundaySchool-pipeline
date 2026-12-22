@@ -29,7 +29,7 @@ function paginate(doc) {
   // A lesson step, verse panel, passage, picture, or writing area travels whole.
   // Ordinary sections can break between paragraphs and list items. A block too
   // tall even for a fresh page fails explicitly rather than clipping or shrinking.
-  const atomic = '.step, .navy, .scripture, .pair, .art, .lines, p, li, h1, h2, h3';
+  const atomic = '.step, .navy, .tint, .said, .qa, .stanza, .draw, .scripture, .pair, .art, .lines, p, li, h1, h2, h3';
   function leaves(el, ancestors = []) {
     if (el.matches(atomic) || !el.children.length || [...el.childNodes].some(
         n => n.nodeType === 3 && n.textContent.trim())) {
@@ -45,7 +45,10 @@ function paginate(doc) {
     const bottom = box.bottom - parseFloat(doc.defaultView.getComputedStyle(inner).paddingBottom);
     if (foot.getBoundingClientRect().bottom > bottom + 0.5) return false;
     if (page.scrollHeight > page.clientHeight + 2) return false;
-    return [...page.querySelectorAll('.frame, .rail, .stack, .scripture')].every(
+    // Nothing may reach the footer, whatever kind of block it is.
+    if ([...inner.children].some(el => el !== foot && el.getBoundingClientRect().bottom >
+        foot.getBoundingClientRect().top + 0.5)) return false;
+    return [...page.querySelectorAll('.frame, .rail, .stack, .scripture, .cols, .bands')].every(
       el => el.scrollWidth <= el.clientWidth + 2 && el.getBoundingClientRect().bottom <=
         foot.getBoundingClientRect().top + 0.5);
   }
@@ -61,7 +64,7 @@ function paginate(doc) {
     const leads = i => {
       const el = chunks[i].el, next = chunks[i + 1]?.el;
       if (!next || !el.matches('p')) return false;
-      if (next.matches('li')) return true;
+      if (next.matches('li, .lines, .draw')) return true;
       return next.matches('p') && el.children.length === 1 &&
         el.firstElementChild.matches('strong') &&
         el.firstElementChild.textContent === el.textContent;
