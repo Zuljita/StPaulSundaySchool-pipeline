@@ -585,7 +585,9 @@ strong { font-weight: var(--weight-strong); }
   margin-bottom: var(--stack-sm);
 }
 .frame.abreast > .rail > * { flex: 1 1 0; min-width: 0; }
-.frame.abreast > .rail > :first-child:not(.navy):not(:last-child) { flex-grow: 3; }
+.frame.abreast > .rail > :first-child:not(.navy):not(:last-child) { flex-grow: 4; }
+.page.tight .frame.abreast > .rail { padding-bottom: var(--stack-xs); margin-bottom: var(--stack-xs); }
+.page.tight .frame.abreast > .stack > * + * { margin-top: var(--stack-xs); }
 .frame.abreast > .stack {
   display: block;
   column-count: 2;
@@ -1874,8 +1876,9 @@ def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
     First sheet: the hymn and the plate in the rail, the Catechism and the
     Gospel beside them. Second sheet: the memory panel and the Closing in
     the rail, the activities beside them. High School does not recite the
-    Catechism, so its memory verse and first activities come forward and
-    the Catechism stands in the second rail. A piece without a printed
+    Catechism, so its memory verse and first activity come forward and
+    the Catechism stands in the second rail. Middle School's memory verse
+    comes forward too. A piece without a printed
     stanza is short enough for one sheet and keeps it.
     """
     chip = _chip_text(lesson, piece)
@@ -1910,6 +1913,10 @@ def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
         if piece.level == "high_school":
             first = (song + panel + plate, gospel + "".join(work[:1]))
             second = (_block(catechism, rail=True) + said + end, "".join(work[1:]))
+        elif piece.level == "middle_school":
+            # Its activities are the longest, so the second page is theirs.
+            first = (song + panel + plate, recited + gospel)
+            second = (said + end, "".join(work))
         else:
             first = (song + plate, recited + gospel)
             second = (panel + said + end, "".join(work))
