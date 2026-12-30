@@ -537,6 +537,31 @@ class LadderTestCase(unittest.TestCase):
     def rungs_up_to(self, level):
         return [self.rungs[lv] for lv in self.order[: self.order.index(level) + 1]]
 
+    def test_a_revision_in_force_reads_the_question_in_one_section(self):
+        self.rules["teacher_guide_ladder"]["revisions"] = [
+            {"from_date": "2000-01-01", "state_in": "Review Before Class",
+             "rungs": {"primary": "Something."}}]
+        self.write("primary", ["Review Before Class"])
+        self.assertEqual(self.hits(), [])
+        self.write("primary", ["Welcome"])
+        self.assertEqual(len(self.hits()), 1)
+
+    def test_a_later_revision_does_not_reach_back(self):
+        self.rules["teacher_guide_ladder"]["revisions"] = [
+            {"from_date": "2999-01-01", "state_in": "Review Before Class"}]
+        self.write("high_school", self.rungs_up_to("high_school"))
+        self.assertEqual(self.hits(), [])
+
+    def test_a_required_section_can_name_its_levels(self):
+        self.rules["required_sections"] = {"teacher_guide": [
+            {"name": "The Story", "levels": ["pre_k"]}]}
+        self.write("primary", ["Welcome"])
+        lesson = load_lesson(SLUG, content_dir=self.content)
+        self.assertEqual(check_required_sections(self.rules, lesson), [])
+        self.write("pre_k", ["Welcome"])
+        lesson = load_lesson(SLUG, content_dir=self.content)
+        self.assertEqual(len(check_required_sections(self.rules, lesson)), 1)
+
     def test_prek_needs_one_rung(self):
         self.write("pre_k", self.rungs_up_to("pre_k"))
         self.assertEqual(self.hits(), [])

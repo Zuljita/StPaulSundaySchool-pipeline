@@ -912,8 +912,11 @@ def _piece_body(lesson: Lesson, piece: Piece) -> list[str]:
     for section in piece.sections:
         body += ['<section>',
                  f'<h2 class="section">{_esc(section.heading)}</h2>',
-                 *_render_body(section.body),
-                 "</section>"]
+                 *_render_body(section.body)]
+        if section.heading == "The Map" and piece.type in ("student_handout", "craft_page"):
+            title = str((lesson.meta.get("map") or {}).get("title") or "The map")
+            body += _picture(lesson, "map", title, title)
+        body.append("</section>")
     return body
 
 

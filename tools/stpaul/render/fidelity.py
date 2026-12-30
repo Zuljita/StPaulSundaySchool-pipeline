@@ -95,7 +95,7 @@ def furniture(lesson: Lesson, piece: Piece) -> list[list[str]]:
     m = lesson.meta
     shared = [s for k in ("title", "theme", "liturgical_day", "special_day",
                           "season", "gospel", "gospel_text", "translation",
-                          "hymn", "art", "memory_verses", "copyright",
+                          "hymn", "art", "map", "memory_verses", "copyright",
                           "law_and_gospel", "date", "date_display",
                           "attribution", "church")
               for s in _strings(m.get(k))]
