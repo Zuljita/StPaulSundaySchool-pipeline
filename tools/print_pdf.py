@@ -58,6 +58,12 @@ from stpaul.render import package  # noqa: E402
 # the system's type and must not go out.
 REQUIRED_FACES = ("InstrumentSerif", "SourceSerif4", "Montserrat")
 
+# From January 3, 2027 the sheets wear the St. Paul theme, which has two
+# faces of its own. A themed sheet must carry both, and an unthemed sheet
+# must still carry all three above. Neither set stands in for the other.
+THEMED_FACES = ("PlayfairDisplay", "Inter")
+THEME_SECTION = "/* --- design_standards/tokens/stpaul.css --- */"
+
 # Chrome renders and lays out asynchronously. The budget is virtual time,
 # not wall clock: the browser advances its own timers until the page is
 # quiet or the budget is spent, so this is a bound on work, not a sleep.
@@ -167,9 +173,17 @@ def embedded_faces(pdf: Path) -> set[str]:
     return out
 
 
-def check_faces(pdf: Path) -> None:
+def faces_for(handouts: Path) -> tuple[str, ...]:
+    """The faces this Sunday's sheets are set in, by the stylesheet built
+    beside them. render/sheet.py heads the theme's section with its name."""
+    css = handouts / "_assets" / "tokens" / "sheet.css"
+    themed = css.is_file() and THEME_SECTION in css.read_text(encoding="utf-8")
+    return THEMED_FACES if themed else REQUIRED_FACES
+
+
+def check_faces(pdf: Path, required: tuple[str, ...] = REQUIRED_FACES) -> None:
     got = embedded_faces(pdf)
-    missing = [f for f in REQUIRED_FACES
+    missing = [f for f in required
                if not any(g.replace(" ", "").startswith(f) for g in got)]
     if missing:
         raise PrintError(
@@ -260,12 +274,13 @@ def main() -> int:
         return 1
 
     failures = 0
+    required = faces_for(args.handouts)
     with Served(args.handouts) as site:
         for html in sheets:
             pdf = html.with_suffix(".pdf")
             try:
                 to_pdf(browser, site.url(html.name), html.name, pdf)
-                check_faces(pdf)
+                check_faces(pdf, required)
                 normalise(pdf, source_hash_of(html))
             except (PrintError, subprocess.TimeoutExpired) as e:
                 failures += 1
