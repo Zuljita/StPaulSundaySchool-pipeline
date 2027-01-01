@@ -197,6 +197,10 @@ def check_required_sections(rules: dict, lesson: Lesson) -> list[Finding]:
             if isinstance(name, dict):
                 if not _in_force(name, lesson.date):
                     continue
+                # `levels` limits an entry to the levels it names, so a
+                # new outline can reach some guides and not others.
+                if "levels" in name and piece.level not in name["levels"]:
+                    continue
                 name = name["name"]
             if _exempt(rules, piece.level, piece.type, name):
                 continue
@@ -621,9 +625,29 @@ def check_teacher_guide_ladder(rules: dict, lesson: Lesson) -> list[Finding]:
         return []
     order = spec.get("order") or []
     rungs = spec.get("rungs") or {}
+    # A later revision may change the questions, and may have the guide
+    # state its own question in one named section instead of heading a
+    # section with each. The last revision in force on the date governs.
+    state_in = None
+    for rev in spec.get("revisions") or []:
+        if _in_force(rev, lesson.date):
+            rungs = rev.get("rungs") or rungs
+            state_in = rev.get("state_in")
     out = []
     for piece in lesson.pieces:
         if piece.type != "teacher_guide" or piece.level not in order:
+            continue
+        if state_in:
+            own = rungs.get(piece.level)
+            section = piece.section(state_in)
+            body = " ".join(section.body.split()).lower() if section else ""
+            if own and own.lower() not in body:
+                out.append(Finding(
+                    severity=spec.get("severity", ERROR), rule="ladder-rung",
+                    message=f'"{state_in}" does not state this level\'s '
+                            f'question, "{own}"',
+                    source=spec.get("source", ""), piece=piece.path.name,
+                ))
             continue
         # Its own rung, and everything below it on the ladder.
         wanted = [rungs[lv] for lv in order[: order.index(piece.level) + 1]

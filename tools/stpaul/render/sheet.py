@@ -51,6 +51,7 @@ import html
 import re
 import shutil
 from itertools import groupby
+from datetime import date
 from pathlib import Path
 
 from ..model import REPO_ROOT, Lesson, Piece, Section, _normalize_heading
@@ -63,6 +64,9 @@ DESIGN_ROOT = REPO_ROOT / "design_standards"
 TOKEN_DIR = DESIGN_ROOT / "tokens"
 FONT_DIR = DESIGN_ROOT / "assets" / "fonts"
 LOGO = DESIGN_ROOT / "assets" / "stpaul-logo.png"
+# The St. Paul Brand Standards on paper, from the first Sunday of 2027.
+# Earlier Sundays keep the look they were approved and printed in.
+THEME_FROM = date(2027, 1, 3)
 
 # Written once per build and linked by every sheet, rather than inlined
 # into each of twelve files. The whole output directory is zipped by
@@ -835,7 +839,11 @@ footer.sheet .credit { font-size: var(--size-credit); letter-spacing: var(--trac
 """
 
 
-def stylesheet() -> str:
+def _themed(lesson: Lesson) -> bool:
+    return lesson.date >= THEME_FROM
+
+
+def stylesheet(themed: bool = False) -> str:
     """The design system's tokens, then this renderer's page geometry.
 
     Read in the order `design_standards/styles.css` imports them, so a
@@ -850,6 +858,9 @@ def stylesheet() -> str:
         parts.append((TOKEN_DIR / name).read_text(encoding="utf-8").strip())
     # A token rather than %-formatting: the CSS is full of "100%".
     parts.append(PRINT_CSS.replace("__SCREEN_BACKDROP__", SCREEN_BACKDROP))
+    if themed:
+        parts.append("/* --- design_standards/tokens/stpaul.css --- */")
+        parts.append((TOKEN_DIR / "stpaul.css").read_text(encoding="utf-8").strip())
     return "\n\n".join(parts) + "\n"
 
 
@@ -861,6 +872,7 @@ def write_assets(out_dir: Path, lesson: Lesson | None = None) -> list[Path]:
     the whole reason the faces were vendored.
     """
     assets = out_dir / ASSET_DIR
+    themed = lesson is not None and _themed(lesson)
     (assets / "assets" / "fonts").mkdir(parents=True, exist_ok=True)
     (assets / "tokens").mkdir(parents=True, exist_ok=True)
     written = []
@@ -872,7 +884,7 @@ def write_assets(out_dir: Path, lesson: Lesson | None = None) -> list[Path]:
     # were written for. Flattening this puts the sheets back in Georgia
     # and Segoe UI without a word of warning from the browser.
     css = assets / "tokens" / STYLESHEET_NAME
-    css.write_text(stylesheet(), encoding="utf-8", newline="\n")
+    css.write_text(stylesheet(themed), encoding="utf-8", newline="\n")
     written.append(css)
 
     for face in sorted(FONT_DIR.glob("*.woff2")):
@@ -886,7 +898,8 @@ def write_assets(out_dir: Path, lesson: Lesson | None = None) -> list[Path]:
         written.append(target)
 
     if lesson is not None:
-        for plate in (_plate_file(lesson), _plate_file(lesson, "craft_art")):
+        for plate in (_plate_file(lesson), _plate_file(lesson, "craft_art"),
+                      _plate_file(lesson, "map")):
             if plate is None:
                 continue
             (assets / "art").mkdir(parents=True, exist_ok=True)
@@ -921,7 +934,7 @@ def _section_label(text: str, *, tone: str = "blue", small: bool = False) -> str
 
 def _masthead(*, chip: str, title: str, date: str, occasion: str,
               reference: str, season: str, season_var: str | None,
-              number: str = "") -> str:
+              number: str = "", theme: str = "") -> str:
     mark = ""
     if season and season_var:
         mark = (f'<span class="season-mark" style="color: var({season_var});"></span> '
@@ -938,7 +951,7 @@ def _masthead(*, chip: str, title: str, date: str, occasion: str,
         '<header class="masthead"><div>'
         f'<div class="wordmark">{img}<span>Sunday School</span></div>'
         f'<div style="margin-bottom: 8px;">{_chip(chip)}</div>'
-        f"<h1>{title}</h1>"
+        f"<h1>{title}</h1>{theme}"
         "</div>"
         f'<p class="meta">{lines}</p>'
         "</header>"
@@ -1386,12 +1399,15 @@ def _head(lesson: Lesson, piece: Piece) -> str:
     """The top of a piece's first sheet: masthead, Theme Line, opening copy."""
     date, occasion, reference = _meta(lesson)
     season, season_var = _season(lesson)
+    themed = _themed(lesson)
+    line = _theme_line(_theme(lesson))
     return "".join([
         _masthead(chip=_chip_text(lesson, piece), title=_title(lesson, piece),
                   date=date, occasion=occasion, reference=reference,
                   season=season, season_var=season_var,
-                  number=f"Piece {piece.order:02d} of {len(lesson.pieces):02d}"),
-        _theme_line(_theme(lesson)),
+                  number=f"Piece {piece.order:02d} of {len(lesson.pieces):02d}",
+                  theme=line if themed else ""),
+        "" if themed else line,
     ])
 
 
@@ -1467,6 +1483,26 @@ def _plate_file(lesson: Lesson, key: str = "art") -> Path | None:
         return None
     candidate = lesson.dir / str(a["source"])
     return candidate if candidate.is_file() else None
+
+
+def _map(lesson: Lesson, section: Section | None, *, small: bool = False) -> str:
+    """A piece's "The Map" section, with the week's map under its words.
+
+    `map.source` in lesson.yml names an SVG beside the content, so the map
+    and its labels are part of what is approved. `map.small` is the same
+    map with fewer, larger labels, for a narrow place. It is set inline,
+    because an SVG in an <img> cannot use the sheet's faces.
+    """
+    if section is None:
+        return ""
+    meta = dict(lesson.meta.get("map") or {})
+    if small and meta.get("small"):
+        meta["source"] = meta["small"]
+    path = lesson.dir / str(meta["source"]) if meta.get("source") else None
+    svg = path.read_text(encoding="utf-8") if path and path.is_file() else ""
+    svg = svg[svg.index("<svg"):] if "<svg" in svg else ""
+    return (f'<div class="map">{_title_line(_esc(section.heading))}'
+            f"{_paragraphs(section.body)}{svg}</div>")
 
 
 def _art(lesson: Lesson) -> tuple[str | None, str]:
@@ -1704,6 +1740,36 @@ def _guide_in_order(lesson: Lesson, piece: Piece, pool: Pool, *,
                      credit=_credits(lesson, piece, credits))
 
 
+def _guide_shared_outline(lesson: Lesson, piece: Piece, pool: Pool, *,
+                          draft: bool) -> list[str]:
+    """A guide in the shared outline, 06-Piece-Specifications §6.2.
+
+    From January 3, 2027 the guide and the handout run in one order, so
+    the guide prints in the order it was written and approved, with
+    nothing lifted into a rail.
+    """
+    credits = pool.take("Credits")
+    body = []
+    for section in pool.rest():
+        name = _normalize_heading(section.heading)
+        if name == "the text":
+            body.append(_gospel_block(lesson, section))
+        elif name.startswith("law and gospel"):
+            body.append(_pair_from(lesson, section))
+        else:
+            body.append(_block(section))
+    page = "".join([_head(lesson, piece), _intro(lesson, piece),
+                    f'<div class="stack stack-lg">{"".join(body)}</div>'])
+    return _paginate([(page, False)], chip=_foot_name(lesson, piece),
+                     date=_meta(lesson)[0], draft=draft,
+                     credit=_credits(lesson, piece, credits))
+
+
+def _opens_with(piece: Piece, heading: str) -> bool:
+    return bool(piece.sections) and (
+        _normalize_heading(piece.sections[0].heading) == heading)
+
+
 def _beside(level: str, name: str, after: str) -> bool:
     """Do these two neighbours share a band?
 
@@ -1749,6 +1815,8 @@ def _teacher_guide(lesson: Lesson, piece: Piece, pool: Pool, *,
 
     if piece.sections and _normalize_heading(piece.sections[0].heading) == "at a glance":
         return _guide_in_order(lesson, piece, pool, draft=draft)
+    if _opens_with(piece, "review before class"):
+        return _guide_shared_outline(lesson, piece, pool, draft=draft)
 
     needs = pool.take("What You Need")
     in_the_room = pool.take("This Week in the Room", "Lesson Overview")
@@ -1854,6 +1922,22 @@ def _gospel_block(lesson: Lesson, text: Section | None, *, label: str = "") -> s
                     f"{_scripture(passage.rstrip() + tag)}</div>")
     around = []
     if text is not None:
+        # An instruction above a passage written a verse to a block: the
+        # run of blocks that is the whole passage is set as the passage,
+        # and what stands before and after it still prints.
+        found = [b for k, b in blocks(text.body) if k != "rule"]
+        for i in range(len(found)):
+            for j in range(len(found), i, -1):
+                run = re.sub(r"\s*\(ESV\)\s*$", "", "\n\n".join(found[i:j]))
+                if words(run) == words(passage):
+                    tag = " (ESV)" if found[j - 1].rstrip().endswith("(ESV)") else ""
+                    listed = [("- " + b if k == "bullet" else b)
+                              for k, b in blocks(text.body) if k != "rule"]
+                    before = _paragraphs("\n\n".join(listed[:i])) if i else ""
+                    after = _paragraphs("\n\n".join(listed[j:])) if listed[j:] else ""
+                    before = before and f'<div style="margin-bottom:6px">{before}</div>'
+                    return (f"<div>{_title_line(heading)}{before}"
+                            f"{_scripture(passage.rstrip() + tag)}{after}</div>")
         for kind, block in blocks(text.body):
             if kind == "rule":
                 continue
@@ -1891,6 +1975,10 @@ def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
     """
     chip = _chip_text(lesson, piece)
     reference = _meta(lesson)[2]
+    shared = _opens_with(piece, "opening prayer") and piece.has_section("Introduction")
+    opening = pool.take("Introduction") if shared else None
+    chart = pool.take("The Map") if shared else None
+    older = piece.level in TWO_COLUMN_LEVELS
 
     catechism = pool.take("From the Small Catechism", "Catechism Connection")
     memory = pool.take("Memory Work")
@@ -1917,7 +2005,16 @@ def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
     recited = _block(catechism, fine=True)
     end = _block(closing, rail=True)
 
-    if stanza and text:
+    if shared:
+        # 06-Piece-Specifications §7b. First sheet: what is said and sung
+        # and the introduction, beside the text. Second sheet: the work
+        # with what is said together at the end beside it, and the
+        # Catechism across the foot. Two sheets is the limit, and this is
+        # what fits on two.
+        frames = [(_prayer(collect) + song + _block(opening, rail=True), gospel),
+                  (panel + _prayer(prayer) + end + plate,
+                   ("" if older else _map(lesson, chart)) + "".join(work))]
+    elif stanza and text:
         if piece.level == "high_school":
             first = (song + panel + plate, gospel + "".join(work[:1]))
             second = (_block(catechism, rail=True) + said + end, "".join(work[1:]))
@@ -1937,7 +2034,15 @@ def _student_handout(lesson: Lesson, piece: Piece, pool: Pool, *,
     for i, (rail, substance) in enumerate(frames):
         top = (_running_header(chip, _running_meta(lesson, piece)) if i
                else _head(lesson, piece) + _intro(lesson, piece))
-        parts.append((top + _frame(rail, substance, second=bool(i)), False))
+        foot = ""
+        if shared and i:
+            # The older levels' work fills its column, so their map stands
+            # small beside the Catechism.
+            foot = _block(catechism, fine=True, cols=True)
+            if older and chart:
+                foot = f'<div class="with-map">{_map(lesson, chart, small=True)}{foot}</div>'
+            foot = f'<div class="stack" style="margin-top:12px">{foot}</div>'
+        parts.append((top + _frame(rail, substance, second=bool(i)) + foot, False))
     return _paginate(parts, chip=_foot_name(lesson, piece), date=_meta(lesson)[0],
                      draft=draft, credit=_credits(lesson, piece, credits))
 
@@ -1955,13 +2060,14 @@ def _craft_page(lesson: Lesson, piece: Piece, pool: Pool, *,
     prayer = pool.take("Closing Prayer", "Pray this Together")
     credits = pool.take("Credits")
     closing = pool.take("Closing")
+    chart = _map(lesson, pool.take("The Map"))
     panel = _navy_from(lesson, memory, "Memory Work", _meta(lesson)[2], inside=True)
     if not panel:
         panel = _navy("Memory Work", _memory_verse(lesson, piece), _meta(lesson)[2])
     rail = "".join([_prayer(collect), panel, _prayer(prayer),
                     _block(closing, rail=True), _rail_artwork(lesson)])
     page = (_head(lesson, piece) + _intro(lesson, piece)
-            + _frame(rail, _flow(pool.rest())))
+            + _frame(rail, _flow(pool.rest()) + chart))
     pages = _paginate([(page, False)], chip=_foot_name(lesson, piece),
                       date=_meta(lesson)[0], draft=draft,
                       credit=_credits(lesson, piece, credits))

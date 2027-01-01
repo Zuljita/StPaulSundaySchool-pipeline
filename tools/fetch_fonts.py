@@ -4,7 +4,7 @@
     python tools/fetch_fonts.py            # verify what is committed
     python tools/fetch_fonts.py --update   # re-fetch and rewrite the manifest
 
-The design system names three families and `design_standards/tokens/fonts.css`
+The design system names its families and `design_standards/tokens/fonts.css`
 originally reached for them over the network, which is fine in a browser and
 wrong in a build. A handout is typeset once and printed by a volunteer, so the
 faces have to be in the repository: a build that fetches its own fonts produces
@@ -53,7 +53,9 @@ FONTS_CSS = ROOT / "design_standards" / "tokens" / "fonts.css"
 FONT_QUERY = (
     "https://fonts.googleapis.com/css2"
     "?family=Instrument+Serif:ital@0;1"
+    "&family=Inter:ital,wght@0,400;0,600;0,700;1,400"
     "&family=Montserrat:wght@400;500;600"
+    "&family=Playfair+Display:ital,wght@0,400;0,700;1,400"
     "&family=Source+Serif+4:ital,wght@0,400;0,600;1,400"
     "&display=block"
 )
@@ -64,13 +66,15 @@ FONT_QUERY = (
 # two that cover the copy and drop cyrillic, greek and vietnamese.
 KEEP_SUBSETS = ("latin", "latin-ext")
 
-# All three families are under the SIL Open Font License, which permits
+# All five families are under the SIL Open Font License, which permits
 # bundling on the condition that the licence and its copyright notice travel
 # with the files. Redistributing the binaries without these would be a licence
 # breach in a repository meant to be publishable, so they are fetched with the
 # fonts rather than left to be remembered.
 LICENSES = {
     "Instrument Serif": "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/OFL.txt",
+    "Inter": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt",
+    "Playfair Display": "https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/OFL.txt",
     "Montserrat": "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/OFL.txt",
     "Source Serif 4": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourceserif4/OFL.txt",
 }
@@ -203,7 +207,7 @@ def update() -> int:
 def render_fonts_css(entries: list[dict]) -> str:
     """The token file, pointed at the committed files rather than the network."""
     out = [
-        "/* Three families, vendored. The design system's readme anticipated this:",
+        "/* Five families, vendored. The design system's readme anticipated this:",
         "   \"drop them in assets/fonts/ and replace this import with @font-face rules",
         "   pointing at them.\" These are the Google-hosted cuts the system was drawn",
         "   with, fetched once and committed, so a build sets type the same on a runner",

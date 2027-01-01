@@ -427,6 +427,11 @@ class NothingIsRemembered(unittest.TestCase):
                       "the sheet stylesheet does not carry the system's navy")
         self.assertIn("--page-width: 816px", css.replace("  ", " "))
 
+    def test_the_church_theme_starts_in_2027_and_does_not_reach_back(self):
+        self.assertNotIn('--font-display: "Playfair Display"', sheet.stylesheet())
+        self.assertIn('--font-display: "Playfair Display"',
+                      sheet.stylesheet(themed=True))
+
     def test_a_changed_token_reaches_the_sheet(self):
         """The point of reading rather than restating, made checkable."""
         colors = ROOT / "design_standards" / "tokens" / "colors.css"

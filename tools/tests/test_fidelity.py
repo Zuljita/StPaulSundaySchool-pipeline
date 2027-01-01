@@ -142,6 +142,22 @@ class Fidelity(base.SheetTestCase):
                 self.assertEqual(
                     fidelity.compare(fidelity.page_words(page), self.lesson, p), [])
 
+    def test_a_map_prints_only_the_labels_the_lesson_declares(self):
+        root = self.lesson.dir
+        (root / "art" / "map.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg"><text>Bethlehem</text></svg>',
+            encoding="utf-8")
+        page = root / "pieces" / "05-prek-craft-page.md"
+        page.write_text(CRAFT.rstrip() + "\n\n## The Map\n\nTrace the invented road.\n",
+                        encoding="utf-8")
+        declared = LESSON + "map:\n  source: art/map.svg\n  labels: [%s]\n"
+        for labels, clean in (("Bethlehem", True), ("Egypt", False)):
+            (root / "lesson.yml").write_text(declared % labels, encoding="utf-8")
+            self.lesson = load_lesson(base.SLUG, content_dir=root.parent)
+            with self.subTest(labels=labels):
+                self.assertIn("<text>Bethlehem</text>", self.render("craft_page"))
+                self.assertEqual(self.faults("craft_page") == [], clean)
+
     def test_a_dropped_changed_added_or_moved_word_is_caught(self):
         for name, old, new in (
                 ("dropped", "invented account", "account"),

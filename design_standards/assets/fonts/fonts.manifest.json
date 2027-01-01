@@ -1,5 +1,5 @@
 {
-  "query": "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Montserrat:wght@400;500;600&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=block",
+  "query": "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:ital,wght@0,400;0,600;0,700;1,400&family=Montserrat:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=block",
   "files": [
     {
       "file": "InstrumentSerif-400-italic-latin-ext.woff2",
@@ -24,6 +24,54 @@
       "sha256": "5eb09b5ac0e28b67c2f041c8ba6d244604ca0c0980d65912ab2d47fed84ddc31",
       "bytes": 21032,
       "source": "https://fonts.gstatic.com/s/instrumentserif/v5/jizBRFtNs2ka5fXjeivQ4LroWlx-6zUTjg.woff2"
+    },
+    {
+      "file": "Inter-400-italic-latin-ext.woff2",
+      "sha256": "1edee689a85979c6c2f2b5c4d8b2d99994e57b7ac8e7f50d01cf842950a2f554",
+      "bytes": 37592,
+      "source": "https://fonts.gstatic.com/s/inter/v21/UcCM3FwrK3iLTcvneQg7Ca725JhhKnNqk4j1ebLhAm8SrXTc2dtRhJWFo-4.woff2"
+    },
+    {
+      "file": "Inter-400-italic-latin.woff2",
+      "sha256": "7ea9d2f1274cebee837f0c6eebb426c18fbb2333a6b6da4d02ec5cf47db7fb8e",
+      "bytes": 25040,
+      "source": "https://fonts.gstatic.com/s/inter/v21/UcCM3FwrK3iLTcvneQg7Ca725JhhKnNqk4j1ebLhAm8SrXTc2dtRipWF.woff2"
+    },
+    {
+      "file": "Inter-400-normal-latin-ext.woff2",
+      "sha256": "6744a7f509ebc6ab220a6cd4ea77e898adf014f03d88dcda5d45d8a9feefb4e9",
+      "bytes": 35000,
+      "source": "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfAZFhiI2B.woff2"
+    },
+    {
+      "file": "Inter-400-normal-latin.woff2",
+      "sha256": "8909904ab6c872eb994093482a88a28eca2cd95912d7b6fecd72103b0dc07edc",
+      "bytes": 23664,
+      "source": "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfAZ9hiA.woff2"
+    },
+    {
+      "file": "Inter-600-normal-latin-ext.woff2",
+      "sha256": "e4bdf67b0cd15ca9e184509275be95db942195d3cc2b17f6a0452f2adf75d0bf",
+      "bytes": 36260,
+      "source": "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYAZFhiI2B.woff2"
+    },
+    {
+      "file": "Inter-600-normal-latin.woff2",
+      "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a",
+      "bytes": 24452,
+      "source": "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYAZ9hiA.woff2"
+    },
+    {
+      "file": "Inter-700-normal-latin-ext.woff2",
+      "sha256": "143f9504f1377012aa3e39c90c4354ef429cb0494b9ac0e1437f1a81e5412236",
+      "bytes": 36244,
+      "source": "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYAZFhiI2B.woff2"
+    },
+    {
+      "file": "Inter-700-normal-latin.woff2",
+      "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491",
+      "bytes": 24356,
+      "source": "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYAZ9hiA.woff2"
     },
     {
       "file": "Montserrat-400-normal-latin-ext.woff2",
@@ -60,6 +108,42 @@
       "sha256": "d857325c360f7128b347ca924c1974967aaa886ba47dad22e4042d6c38b26a83",
       "bytes": 18688,
       "source": "https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCu173w5aXo.woff2"
+    },
+    {
+      "file": "PlayfairDisplay-400-italic-latin-ext.woff2",
+      "sha256": "b02fdf18a2d7b09f409b01a1ab4afe7b5f7d08926b3c867187398765ea0fb3f1",
+      "bytes": 13668,
+      "source": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_qiTXt_A-W2r.woff2"
+    },
+    {
+      "file": "PlayfairDisplay-400-italic-latin.woff2",
+      "sha256": "eabce94d4a69e439cd050755c31f9894ac8a78f93e58b063c6c01f370474e1de",
+      "bytes": 21884,
+      "source": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_qiTXtHA-Q.woff2"
+    },
+    {
+      "file": "PlayfairDisplay-400-normal-latin-ext.woff2",
+      "sha256": "b13dce34203d893eb00980383bc5abf8b75c9eb1f59c3a630e9fc8baf2e9984f",
+      "bytes": 12336,
+      "source": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKdFvXDZbtPY_Q.woff2"
+    },
+    {
+      "file": "PlayfairDisplay-400-normal-latin.woff2",
+      "sha256": "1fe9ad5d8b2ebd8ecb8fbd05bed1e3fdfa52dae3f1a04e1c219918442fe9394d",
+      "bytes": 21856,
+      "source": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKdFvXDXbtM.woff2"
+    },
+    {
+      "file": "PlayfairDisplay-700-normal-latin-ext.woff2",
+      "sha256": "edb9f5d879b30c617698bcc288692c339d5a0a2464a5476f00025195e5cad166",
+      "bytes": 12904,
+      "source": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKeiunDZbtPY_Q.woff2"
+    },
+    {
+      "file": "PlayfairDisplay-700-normal-latin.woff2",
+      "sha256": "28453852ea165c47b5a941be00e418402e1407002ed87507f062a1e316328fe6",
+      "bytes": 23224,
+      "source": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKeiunDXbtM.woff2"
     },
     {
       "file": "SourceSerif4-400-italic-latin-ext.woff2",
@@ -136,6 +220,78 @@
       "subset": "latin"
     },
     {
+      "file": "Inter-400-italic-latin-ext.woff2",
+      "family": "Inter",
+      "style": "italic",
+      "weight": "400",
+      "stretch": "",
+      "unicode_range": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "subset": "latin-ext"
+    },
+    {
+      "file": "Inter-400-italic-latin.woff2",
+      "family": "Inter",
+      "style": "italic",
+      "weight": "400",
+      "stretch": "",
+      "unicode_range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "subset": "latin"
+    },
+    {
+      "file": "Inter-400-normal-latin-ext.woff2",
+      "family": "Inter",
+      "style": "normal",
+      "weight": "400",
+      "stretch": "",
+      "unicode_range": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "subset": "latin-ext"
+    },
+    {
+      "file": "Inter-400-normal-latin.woff2",
+      "family": "Inter",
+      "style": "normal",
+      "weight": "400",
+      "stretch": "",
+      "unicode_range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "subset": "latin"
+    },
+    {
+      "file": "Inter-600-normal-latin-ext.woff2",
+      "family": "Inter",
+      "style": "normal",
+      "weight": "600",
+      "stretch": "",
+      "unicode_range": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "subset": "latin-ext"
+    },
+    {
+      "file": "Inter-600-normal-latin.woff2",
+      "family": "Inter",
+      "style": "normal",
+      "weight": "600",
+      "stretch": "",
+      "unicode_range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "subset": "latin"
+    },
+    {
+      "file": "Inter-700-normal-latin-ext.woff2",
+      "family": "Inter",
+      "style": "normal",
+      "weight": "700",
+      "stretch": "",
+      "unicode_range": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "subset": "latin-ext"
+    },
+    {
+      "file": "Inter-700-normal-latin.woff2",
+      "family": "Inter",
+      "style": "normal",
+      "weight": "700",
+      "stretch": "",
+      "unicode_range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "subset": "latin"
+    },
+    {
       "file": "Montserrat-400-normal-latin-ext.woff2",
       "family": "Montserrat",
       "style": "normal",
@@ -185,6 +341,60 @@
       "family": "Montserrat",
       "style": "normal",
       "weight": "600",
+      "stretch": "",
+      "unicode_range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "subset": "latin"
+    },
+    {
+      "file": "PlayfairDisplay-400-italic-latin-ext.woff2",
+      "family": "Playfair Display",
+      "style": "italic",
+      "weight": "400",
+      "stretch": "",
+      "unicode_range": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "subset": "latin-ext"
+    },
+    {
+      "file": "PlayfairDisplay-400-italic-latin.woff2",
+      "family": "Playfair Display",
+      "style": "italic",
+      "weight": "400",
+      "stretch": "",
+      "unicode_range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "subset": "latin"
+    },
+    {
+      "file": "PlayfairDisplay-400-normal-latin-ext.woff2",
+      "family": "Playfair Display",
+      "style": "normal",
+      "weight": "400",
+      "stretch": "",
+      "unicode_range": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "subset": "latin-ext"
+    },
+    {
+      "file": "PlayfairDisplay-400-normal-latin.woff2",
+      "family": "Playfair Display",
+      "style": "normal",
+      "weight": "400",
+      "stretch": "",
+      "unicode_range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "subset": "latin"
+    },
+    {
+      "file": "PlayfairDisplay-700-normal-latin-ext.woff2",
+      "family": "Playfair Display",
+      "style": "normal",
+      "weight": "700",
+      "stretch": "",
+      "unicode_range": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "subset": "latin-ext"
+    },
+    {
+      "file": "PlayfairDisplay-700-normal-latin.woff2",
+      "family": "Playfair Display",
+      "style": "normal",
+      "weight": "700",
       "stretch": "",
       "unicode_range": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
       "subset": "latin"
@@ -250,6 +460,18 @@
       "file": "OFL-InstrumentSerif.txt",
       "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/OFL.txt",
       "copyright": "Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)"
+    },
+    {
+      "family": "Inter",
+      "file": "OFL-Inter.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt",
+      "copyright": "Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)"
+    },
+    {
+      "family": "Playfair Display",
+      "file": "OFL-PlayfairDisplay.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/OFL.txt",
+      "copyright": "Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name \"Playfair Display\""
     },
     {
       "family": "Montserrat",
