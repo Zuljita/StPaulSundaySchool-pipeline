@@ -246,6 +246,47 @@ def finish_package(handouts: Path, pdfs: list[Path]) -> None:
                       encoding='utf-8', newline='\n')
 
 
+def whole_week(handouts: Path, pdfs: list[Path]) -> Path | None:
+    """Put every printed handout into one PDF, in the order they are numbered.
+
+    This is what "Download the whole week" on the Sunday page opens. The
+    pages are the printed sheets themselves, copied whole, so nothing in
+    it is set or worded differently from the handouts beside it. It is
+    written next to them and travels to the site with them.
+
+    Stamped from the source hash like every other PDF here, so two builds
+    of one approved Sunday produce the same file. Standalone development
+    sheets have no build record and get no combined file.
+    """
+    from pypdf import PdfWriter
+
+    root = handouts.parent
+    record = root / 'BUILD-PROVENANCE.json'
+    if not record.is_file() or not pdfs:
+        return None
+    provenance = json.loads(record.read_text(encoding='utf-8'))
+    out = handouts / package.whole_week_name(root.name, bool(provenance.get('draft')))
+
+    writer = PdfWriter()
+    for pdf in sorted(pdfs, key=lambda p: p.name):
+        writer.append(str(pdf), import_outline=False)
+    stamp = "D:20000101000000+00'00'"
+    writer.add_metadata({'/Producer': 'St. Paul Sunday School pipeline',
+                         '/CreationDate': stamp, '/ModDate': stamp})
+    seed = hashlib.sha256((str(provenance.get('source_sha256', '')) + out.name)
+                          .encode('utf-8')).digest()[:16]
+    from pypdf.generic import ArrayObject, ByteStringObject
+    writer._ID = ArrayObject([ByteStringObject(seed), ByteStringObject(seed)])
+    with open(out, 'wb') as f:
+        writer.write(f)
+
+    provenance['outputs'] = sorted(set(provenance['outputs']) | {
+        out.relative_to(root).as_posix()})
+    record.write_text(json.dumps(provenance, indent=2, ensure_ascii=False) + '\n',
+                      encoding='utf-8', newline='\n')
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -292,7 +333,13 @@ def main() -> int:
     print(f"{len(sheets) - failures} printed, {failures} failed.")
     if not failures:
         try:
-            finish_package(args.handouts, [p.with_suffix('.pdf') for p in sheets])
+            pdfs = [p.with_suffix('.pdf') for p in sheets]
+            # The archive first, so it holds the sheets and not a second
+            # copy of all of them inside the combined file.
+            finish_package(args.handouts, pdfs)
+            combined = whole_week(args.handouts, pdfs)
+            if combined:
+                print(f"COMBINED {combined.name}  ({combined.stat().st_size:,} bytes)")
         except (PrintError, OSError, ValueError, KeyError, zipfile.BadZipFile) as e:
             print(f"ERROR    {e}", file=sys.stderr)
             return 1
