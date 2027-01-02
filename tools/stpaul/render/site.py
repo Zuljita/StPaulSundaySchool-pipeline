@@ -1142,12 +1142,19 @@ def arrange(entries: list[dict], as_of: date) -> tuple[dict | None, list[dict], 
 
     WHICH LESSON IS CURRENT
 
-    A Sunday stays current for the whole week after it is taught: the
-    family take-home is worked through at home, so demoting it on Monday
-    buries a sheet a family is still in the middle of. After that week it
-    gives way to the next one on the site. Without that limit, a run of
-    Sundays not on the site left September's lesson current at Christmas.
-    When nothing is coming, the last one taught stays.
+    The Sunday that is coming, and on a Sunday that day's own lesson. Set
+    by Pastor Wolfmueller on January 2, 2027: the home page always has the
+    next Sunday's lesson up, so a teacher preparing during the week opens
+    the site onto what is about to be taught. The lesson just taught moves
+    to Past Lessons on Monday, one tap away for a family still using its
+    take-home.
+
+    "Coming" means within the next six days. When that Sunday is not on
+    the site yet, the one just taught stays rather than the page jumping
+    weeks ahead; once it is more than a week old it gives way to the next
+    one on the site, so a run of Sundays not on the site cannot leave
+    September's lesson current at Christmas. When nothing is coming, the
+    last one taught stays.
 
     Past lessons run newest first, future ones soonest first. A Sunday
     with no date cannot be placed in the year, so it goes last in the past
@@ -1157,14 +1164,17 @@ def arrange(entries: list[dict], as_of: date) -> tuple[dict | None, list[dict], 
         return (str(e.get("date", "")), str(e.get("slug", "")))
 
     today = as_of.isoformat()
-    week_ago = (as_of - timedelta(days=6)).isoformat()
+    week_ahead = (as_of + timedelta(days=6)).isoformat()
+    week_ago = (as_of - timedelta(days=7)).isoformat()
     dated = sorted((e for e in entries if str(e.get("date", ""))), key=key)
     undated = sorted((e for e in entries if not str(e.get("date", ""))), key=key)
-    past = [e for e in dated if str(e["date"]) <= today]
-    future = [e for e in dated if str(e["date"]) > today]
+    past = [e for e in dated if str(e["date"]) < today]
+    future = [e for e in dated if str(e["date"]) >= today]
 
     current = None
-    if past and (str(past[-1]["date"]) >= week_ago or not future):
+    if future and str(future[0]["date"]) <= week_ahead:
+        current = future.pop(0)
+    elif past and (str(past[-1]["date"]) >= week_ago or not future):
         current = past.pop()
     elif future:
         current = future.pop(0)

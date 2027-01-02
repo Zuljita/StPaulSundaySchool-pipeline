@@ -304,16 +304,30 @@ class SiteRenderTestCase(unittest.TestCase):
         name = lambda e: e["liturgical_day"]
         return name(current), [name(e) for e in past], [name(e) for e in future]
 
-    def test_the_lesson_in_use_is_current_and_the_others_are_filed(self):
-        self.assertEqual(self.names(_dt.date(2026, 9, 23)), ("InUse", ["Taught"], ["Coming"]))
+    def test_the_coming_sunday_is_current_and_the_others_are_filed(self):
+        self.assertEqual(self.names(_dt.date(2026, 9, 23)),
+                         ("Coming", ["InUse", "Taught"], []))
 
-    def test_a_sunday_stays_current_for_the_whole_week_after_it_is_taught(self):
-        """The family take-home is worked through at home all week.
-        Demoting it on Monday buries a sheet a family is still using.
+    def test_the_home_page_always_has_the_next_sunday_up(self):
+        """Set by Pastor Wolfmueller, January 2, 2027. From Monday the
+        coming Sunday is current, and it stays current through its own day.
         """
-        for day in range(20, 27):            # the Sunday through Saturday
+        for day in range(21, 28):            # Monday through the Sunday
             as_of = _dt.date(2026, 9, day)
-            self.assertEqual(self.names(as_of)[0], "InUse", f"as_of {as_of}")
+            self.assertEqual(self.names(as_of)[0], "Coming", f"as_of {as_of}")
+        self.assertEqual(self.names(_dt.date(2026, 9, 20))[0], "InUse",
+                         "a Sunday did not show its own lesson")
+
+    def test_the_sunday_just_taught_stays_until_the_next_one_is_up(self):
+        """An approval can arrive late in the week. Until it does, the
+        page keeps the lesson just taught and does not jump weeks ahead."""
+        entries = self.ENTRIES[:2] + [{"slug": "2026-10-18-e", "date": "2026-10-18",
+                                       "liturgical_day": "Far"}]
+        for day in range(21, 28):            # the week after InUse, 9/27 not up
+            as_of = _dt.date(2026, 9, day)
+            self.assertEqual(self.names(as_of, entries)[0], "InUse", f"as_of {as_of}")
+        self.assertEqual(self.names(_dt.date(2026, 9, 28), entries)[0], "Far",
+                         "a lesson more than a week old was still current")
 
     def test_after_a_gap_the_next_lesson_is_current_not_an_old_one(self):
         later = self.ENTRIES + [{"slug": "2026-12-27-d", "date": "2026-12-27",
@@ -325,10 +339,12 @@ class SiteRenderTestCase(unittest.TestCase):
 
     def test_an_undated_sunday_goes_last_rather_than_being_guessed_at(self):
         entries = self.ENTRIES + [{"slug": "no-date", "liturgical_day": "Undated"}]
-        self.assertEqual(self.names(_dt.date(2026, 9, 23), entries)[1], ["Taught", "Undated"])
+        self.assertEqual(self.names(_dt.date(2026, 9, 23), entries)[1],
+                         ["InUse", "Taught", "Undated"])
 
     def navigation(self, **k):
-        return site.render_navigation(self.ENTRIES, as_of=_dt.date(2026, 9, 23), **k)
+        # The Wednesday before InUse: one taught, one coming, one after that.
+        return site.render_navigation(self.ENTRIES, as_of=_dt.date(2026, 9, 16), **k)
 
     def test_the_home_screen_leads_to_the_lesson_and_three_places(self):
         nav = self.navigation(pages=[("a-page", {"title": "A <page>", "subtitle": "Sub"})])
@@ -1177,33 +1193,30 @@ class PublishGateTestCase(unittest.TestCase):
 
     # -- when the week turns -------------------------------------------
 
-    def test_the_week_turns_at_nine_on_saturday_night(self):
-        """Not at midnight, and not on Sunday morning.
-
-        A family take-home is used at home all week, so the Sunday it
-        belongs to stays current until the evening before the next one.
-        Nine is when the church asked for it; the rule is tested at the
-        minute either side rather than somewhere safely in the middle.
+    def test_the_week_turns_at_midnight_after_sunday(self):
+        """Saturday morning already shows the coming Sunday, and the page
+        turns to the Sunday after when Sunday ends. Tested at the minute
+        either side rather than somewhere safely in the middle.
 
         week_date takes a time already in the church's timezone, so this
         runs on a machine with no IANA database. Only as_of_date needs
         one, and that is the runner.
         """
-        turn = _dt.datetime(2026, 9, 26, 21, 0)      # a Saturday
-        before = turn - _dt.timedelta(minutes=1)
+        entries = [{"slug": "2026-09-27-c", "date": "2026-09-27"},
+                   {"slug": "2026-10-04-d", "date": "2026-10-04"}]
+        current = lambda now: site.arrange(
+            entries, self.publish_site.week_date(now))[0]["slug"]
 
-        self.assertEqual(self.publish_site.week_date(before),
-                         _dt.date(2026, 9, 26),
-                         "the week turned early")
-        self.assertEqual(self.publish_site.week_date(turn),
-                         _dt.date(2026, 9, 27),
-                         "the week did not turn at nine")
+        self.assertEqual(current(_dt.datetime(2026, 9, 26, 10, 38)),   # Saturday
+                         "2026-09-27-c", "Saturday did not show the coming Sunday")
+        self.assertEqual(current(_dt.datetime(2026, 9, 27, 23, 59)),
+                         "2026-09-27-c", "the week turned early")
+        self.assertEqual(current(_dt.datetime(2026, 9, 28, 0, 0)),
+                         "2026-10-04-d", "the week did not turn at midnight")
 
     def test_sunday_night_does_not_start_the_next_week(self):
-        """The three-hour shift advances the date after 9pm on any day,
-        which is harmless everywhere except Saturday. The risk is that it
-        rolls a late Sunday into the following week and demotes the
-        lesson taught that morning, so assert the Sunday itself.
+        """The lesson taught that morning is still the one up on Sunday
+        evening, when a family sits down with the take-home.
         """
         late = _dt.datetime(2026, 9, 27, 23, 0)          # the Sunday, late
         current, _, _ = site.arrange(
@@ -1435,7 +1448,7 @@ class DispatchTestCase(unittest.TestCase):
     """The approval Worker's dispatch, run as the real file.
 
     This is how an approval reaches the congregation and how the week
-    turns over on Saturday night, so the two things that matter are that
+    turns over after Sunday, so the two things that matter are that
     it never throws, and that it never fails quietly. `fetch` resolves
     normally on a 403, so a token with the wrong scope once looked
     exactly like success.
@@ -1537,7 +1550,7 @@ class DispatchTestCase(unittest.TestCase):
                         f"nothing warned that the dispatch is unset; got {logs}")
 
     def test_the_worker_has_a_scheduled_handler(self):
-        """Nothing dispatches at 9pm Saturday except a schedule: no
-        approval happens then, and the front page still has to turn."""
+        """Nothing dispatches at midnight after Sunday except a schedule:
+        no approval happens then, and the front page still has to turn."""
         self.assertTrue(self.run_worker()["hasScheduled"],
                         "no scheduled() export, so the week never turns")
