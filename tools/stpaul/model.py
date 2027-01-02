@@ -65,6 +65,12 @@ ARCHIVE_DIR = DATA_ROOT / "archive"
 # them. The gate is the same one: approval.verify, against these paths.
 PAGES_DIR = DATA_ROOT / "pages"
 PAGE_APPROVALS_DIR = APPROVALS_DIR / "pages"
+
+# The pastor's recording for teachers, `<sunday>.m4a`. Beside content/
+# rather than in it: a recording is not text anybody approves, and adding
+# one must not change the hash a pastor signed for.
+PODCAST_DIR = DATA_ROOT / "podcast"
+
 # Build output belongs beside the data it was built from, never in the
 # pipeline checkout, so a released set is stored with its own source.
 DIST_DIR = DATA_ROOT / "dist"

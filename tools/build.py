@@ -37,7 +37,7 @@ if hasattr(sys.stdout, "reconfigure"):      # Windows consoles default to cp1252
 
 from stpaul.approval import verify
 from stpaul.hashing import ALGORITHM, content_hash
-from stpaul.model import (CONTENT_DIR, DATA_ROOT, DIST_DIR, REPO_ROOT, all_sundays,
+from stpaul.model import (CONTENT_DIR, DATA_ROOT, DIST_DIR, PODCAST_DIR, REPO_ROOT, all_sundays,
                           load_lesson, load_rules)
 from stpaul.render import appexport, fidelity, handoff, package, sheet, site
 from stpaul.rules import check_lesson, summarize
@@ -93,7 +93,8 @@ def build_one(slug: str, *, draft: bool, skip_pdf: bool = False,
     written: list[Path] = []
     written += handoff.write(lesson, out_dir, digest)
     written += appexport.write(lesson, out_dir, digest)
-    written += site.write(lesson, out_dir, digest, draft=draft)
+    written += site.write(lesson, out_dir, digest, draft=draft,
+                          recording=PODCAST_DIR / f"{slug}.m4a")
 
     # The printed sheets, to the design system. PDF is not made here: it
     # takes a browser, and this pass stays pure Python so that a build is

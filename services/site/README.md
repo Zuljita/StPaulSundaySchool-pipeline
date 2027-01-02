@@ -181,6 +181,7 @@ fails on one the renderer did not write.
 | `/<sunday>/pieces/05-primary-teacher-guide.html` | the same path |
 | `/handouts/<sunday>/05-primary-teacher-guide.pdf` | the same path |
 | `/handouts/<sunday>/<sunday>-package.zip` | the same path |
+| `/<sunday>/podcast.m4a` | the same path, and the one file served in parts |
 | `/assets/site.css`, `/manifest.webmanifest`, `/sw.js` | the same path |
 
 The key is the URL path. A 404 is always a missing object, never a
