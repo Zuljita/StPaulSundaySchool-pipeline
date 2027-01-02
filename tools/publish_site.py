@@ -179,18 +179,15 @@ def _manifest_rows(out: Path) -> list[dict]:
 
 CHURCH_TZ = "America/Chicago"
 
-# The week turns at 9pm Saturday, not at midnight.
+# The week turns at midnight after Sunday, church time.
 #
-# A family take-home is used at home all week, so the Sunday it belongs
-# to stays the lesson in use until the evening before the next one, when
-# a teacher is preparing and a family is looking for what comes next.
-#
-# Shifting the clock forward three hours puts that boundary back onto a
-# date line: 21:00 Saturday becomes 00:00 Sunday. "Which Sunday is
-# current" stays a question about dates, and the renderer never has to
-# know the hour. The shift cannot cross a US daylight-saving change,
-# which happens at 2am.
-WEEK_TURNS_AT = timedelta(hours=3)
+# Set by Pastor Wolfmueller on January 2, 2027: the home page always has
+# the next Sunday's lesson up. render/site.py's `arrange` makes the coming
+# Sunday current, so the only thing decided here is what day it is. Sunday
+# keeps its own lesson all day, late evening included, and Monday turns to
+# the Sunday after. An earlier rule held the lesson just taught until 9pm
+# Saturday by shifting this clock three hours; that shift is gone, because
+# under this rule it would turn the page at 9pm on Sunday instead.
 
 
 def week_date(local_now: datetime) -> date:
@@ -201,7 +198,7 @@ def week_date(local_now: datetime) -> date:
     machine with no IANA database, which is every Windows box without
     `tzdata`.
     """
-    return (local_now + WEEK_TURNS_AT).date()
+    return local_now.date()
 
 
 def as_of_date(now: datetime | None = None) -> date:
@@ -210,12 +207,12 @@ def as_of_date(now: datetime | None = None) -> date:
         tz = ZoneInfo(CHURCH_TZ)
     except ZoneInfoNotFoundError as exc:
         # Deliberately fatal. Falling back to UTC would put the week's
-        # turn at 00:00 UTC Saturday, which is 7pm Friday in Austin: the
-        # lesson a family is still working through would drop off the top
-        # of the page two days early, and nothing would report an error.
+        # turn at 00:00 UTC Monday, which is Sunday evening in Austin: the
+        # lesson taught that morning would drop off the top of the page
+        # the same day, and nothing would report an error.
         raise RuntimeError(
             f"No IANA time zone database, so {CHURCH_TZ} cannot be "
-            f"resolved and the week's turn cannot be placed at 9pm "
+            f"resolved and the week's turn cannot be placed at midnight "
             f"Central. Install it with:  pip install tzdata"
         ) from exc
     return week_date((now or datetime.now(tz)).astimezone(tz))
