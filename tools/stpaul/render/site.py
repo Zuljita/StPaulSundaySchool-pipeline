@@ -45,6 +45,7 @@ import shutil
 from pathlib import Path
 
 from ..model import Lesson, Piece
+from . import package
 from .appexport import LEVEL_HEADINGS, LEVEL_ORDER
 from .blocks import blocks, lines, table_rows
 from .handoff import LEVEL_LABELS, PIECE_LABELS, intro, piece_heading
@@ -1055,12 +1056,12 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False,
         body.append(f'<p class="package"><a href="{HANDOUT_ROOT}/{_esc(lesson.slug)}/'
                     f'{_esc(_pdf_name(home, draft))}">Download the Family Take-Home</a></p>')
     # The whole week in one file, for a teacher who does not want
-    # twenty-four downloads. Named to match what package.write() built.
-    zip_name = f"{lesson.slug}-package" + ("-DRAFT" if draft else "") + ".zip"
+    # fourteen downloads: every handout, in order, as a single PDF.
+    # print_pdf.py puts it together once the sheets are printed.
     body.append(
         f'<p class="package"><a href="{HANDOUT_ROOT}/{_esc(lesson.slug)}/'
-        f'{_esc(zip_name)}">Download the whole week</a> '
-        f'<span class="note">every handout, in one archive</span></p>')
+        f'{_esc(package.whole_week_name(lesson.slug, draft))}">Download the whole week</a> '
+        f'<span class="note">every handout, in one PDF</span></p>')
 
     body += _colophon(lesson, source_hash)
     return _shell(_day_title(lesson), header, body, draft=draft)

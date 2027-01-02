@@ -50,6 +50,17 @@ CREATE_SYSTEM = 0
 EXTERNAL_ATTR = 0o644 << 16
 
 
+def whole_week_name(slug: str, draft: bool = False) -> str:
+    """The one PDF holding every handout for a Sunday.
+
+    Set by Pastor Wolfmueller on January 2, 2027: "Download the whole
+    week" is one PDF with all the handouts put together, not an archive
+    with the Markdown handoff in it. The site links this name and
+    print_pdf.py writes it, so the name lives in one place.
+    """
+    return f"{slug}-whole-week" + ("-DRAFT" if draft else "") + ".pdf"
+
+
 def build(entries: list[tuple[str, bytes]], out_path: Path,
           date_time: tuple = EPOCH) -> Path:
     """Write `entries` as (archive name, bytes) into a reproducible ZIP."""

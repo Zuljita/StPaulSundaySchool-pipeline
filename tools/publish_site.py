@@ -319,11 +319,11 @@ def stage(cands: list[dict], out: Path, pages: list[dict] = ()) -> list[dict]:
             # HTML sheets depend on nested _print/ styles, fonts and artwork.
             shutil.copytree(c["handouts"], hdest)
 
-        # The whole-week archive, which build.py writes beside the
-        # Sunday rather than inside the directory it archives.
-        for z in c["packages"]:
-            hdest.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(z, hdest / z.name)
+        # The whole week's download is one PDF, which print_pdf.py writes
+        # among the handouts, so the copy above has already brought it.
+        # The ZIP that build.py still writes beside the Sunday stays with
+        # the build: it carries the Markdown handoff, which is not
+        # something a teacher downloads.
 
     # The service worker last, and versioned by everything above it. It
     # is excluded from its own version by construction: it does not exist

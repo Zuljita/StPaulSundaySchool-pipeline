@@ -391,7 +391,8 @@ class SiteRenderTestCase(unittest.TestCase):
 
     def test_the_lesson_comes_before_its_downloads(self):
         sunday = site.render_sunday(self.lesson, self.digest)
-        self.assertLess(sunday.rindex("/pieces/"), sunday.index("-package.zip"))
+        self.assertLess(sunday.rindex("/pieces/"), sunday.index("-whole-week.pdf"))
+        self.assertNotIn(".zip", sunday, "the page still offers an archive")
         self.assertLess(sunday.rindex("</section>"), sunday.index(".pdf"))
         for p in self.lesson.pieces:
             html = site.render_piece(self.lesson, p, self.digest)
