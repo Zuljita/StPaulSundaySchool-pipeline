@@ -41,6 +41,7 @@ import hashlib
 import json
 from datetime import date, timedelta
 import re
+import shutil
 from pathlib import Path
 
 from ..model import Lesson, Piece
@@ -63,6 +64,13 @@ PDF_LABEL = "Download the PDF"
 
 PICTURE_CAPTION = "Tap the picture to see it full size."
 COLORING_CAPTION = "The coloring sheet. The PDF prints it full page."
+
+# The pastor's recording for teachers, served beside the lesson page. The
+# heading is what the teacher's guides call it.
+PODCAST_FILE = "podcast.m4a"
+PODCAST_ID = "podcast"
+PODCAST_TITLE = "Pastor Wolfmueller's Podcast"
+PODCAST_NOTE = "For teachers, before you teach this lesson."
 
 # St. Paul Brand Standards. Navy is the launcher and browser
 # chrome colour; paper is what a page is painted on before the CSS lands.
@@ -398,6 +406,9 @@ blockquote.scripture p:last-child { margin-bottom: 0; }
 .pieces .name { flex: 1 1 10rem; font-size: 1.125rem; }
 .pieces .dl { font-size: 0.8125rem; font-weight: 600; }
 .levels { margin-bottom: 1.5rem; }
+
+/* The browser's own player, so it needs no script. */
+.podcast audio { display: block; width: 100%; margin-top: 0.75rem; }
 
 /* --- grade filter ------------------------------------------------- */
 /* Anchors and :target, never script. The site is allowed exactly one
@@ -838,7 +849,8 @@ def _level_groups(lesson: Lesson) -> list[tuple[str, str, list[Piece]]]:
     return groups
 
 
-def _level_filter(groups: list[tuple[str, str, list[Piece]]], here: str = "") -> list[str]:
+def _level_filter(groups: list[tuple[str, str, list[Piece]]], here: str = "", *,
+                  podcast: bool = False) -> list[str]:
     """A row of grade chips that narrows the piece list to one level.
 
     Links and :target, so this costs no JavaScript and works with it off.
@@ -851,7 +863,8 @@ def _level_filter(groups: list[tuple[str, str, list[Piece]]], here: str = "") ->
     the group headings carry. Neither is invented here; a level named two
     ways by two files is how a rename ends up half-done.
 
-    One group needs no filter, so a Sunday with one gets none.
+    One group needs no filter, so a Sunday with one gets none. The
+    podcast sits far down the page, so it gets a chip when there is one.
     """
     if len(groups) < 2:
         return []
@@ -861,6 +874,9 @@ def _level_filter(groups: list[tuple[str, str, list[Piece]]], here: str = "") ->
         label = LEVEL_LABELS.get(key) or heading
         chips.append(
             f'<a class="chip" href="#level-{_esc(key)}">{_esc(label)}</a>')
+
+    if podcast:
+        chips.append(f'<a class="chip" href="#{PODCAST_ID}">Podcast</a>')
 
     # What the page is already showing, so the row says where you are.
     if here:
@@ -941,7 +957,16 @@ def render_piece(lesson: Lesson, piece: Piece, source_hash: str,
     return _shell(f"{title} · {_day_title(lesson)}", header, body, draft=draft)
 
 
-def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> str:
+def _podcast(lesson: Lesson) -> list[str]:
+    return [f'<section class="podcast card" id="{PODCAST_ID}">',
+            f'<h2 class="section">{_esc(PODCAST_TITLE)}</h2>',
+            f"<p>{_esc(PODCAST_NOTE)}</p>",
+            f'<audio controls preload="metadata" src="/{_esc(lesson.slug)}/{PODCAST_FILE}"></audio>',
+            "</section>"]
+
+
+def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False,
+                  podcast: bool = False) -> str:
     """A lesson's landing page. It opens on the Family Take-Home, at Pastor
     Wolfmueller's request (2026-12-22): most who tap a lesson are parents.
     The reading, the notes and every other piece follow on the same page,
@@ -959,7 +984,8 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
     # notes, and a teacher who opened this to find her own handout should
     # not have to scroll through a lesson to reach it. Each chip is an
     # anchor, so it scrolls to the list and narrows it in one tap.
-    body += _level_filter(groups, PIECE_LABELS.get(home.type, "") if home else "")
+    body += _level_filter(groups, PIECE_LABELS.get(home.type, "") if home else "",
+                          podcast=podcast)
 
     if home:
         body += _piece_body(lesson, home)
@@ -989,6 +1015,9 @@ def render_sunday(lesson: Lesson, source_hash: str, *, draft: bool = False) -> s
                     "</div>",
                 ]
         body.append("</div></section>")
+
+    if podcast:
+        body += _podcast(lesson)
 
     body.append('<h2 class="group">The Pieces</h2>')
 
@@ -1190,15 +1219,25 @@ def index_entry(lesson: Lesson, source_hash: str) -> dict:
 
 
 def write(lesson: Lesson, out_dir: Path, source_hash: str,
-          *, draft: bool = False) -> list[Path]:
+          *, draft: bool = False, recording: Path | None = None) -> list[Path]:
     d = out_dir / "site"
     pieces_dir = d / "pieces"
     pieces_dir.mkdir(parents=True, exist_ok=True)
 
     written: list[Path] = []
 
+    # The page offers a player only when the recording is there to play, and
+    # the recording travels with the page that offers it.
+    podcast = recording is not None and recording.is_file()
+    if podcast:
+        shutil.copy2(recording, d / PODCAST_FILE)
+        written.append(d / PODCAST_FILE)
+    else:
+        (d / PODCAST_FILE).unlink(missing_ok=True)
+
     index = d / "index.html"
-    index.write_text(render_sunday(lesson, source_hash, draft=draft), encoding="utf-8")
+    index.write_text(render_sunday(lesson, source_hash, draft=draft, podcast=podcast),
+                     encoding="utf-8")
     written.append(index)
 
     for piece in lesson.pieces:
@@ -1345,8 +1384,10 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Handouts and archives are large and are what a download is for.
-const NEVER_CACHE = /\\.(?:pdf|docx|zip)$/i;
+// Handouts and archives are large and are what a download is for. A
+// recording is larger still, and a phone asks for it in parts, which a
+// cache cannot hold.
+const NEVER_CACHE = /\\.(?:pdf|docx|zip|m4a)$/i;
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;

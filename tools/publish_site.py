@@ -52,7 +52,7 @@ from stpaul.approval import verify
 from stpaul.hashing import content_hash
 from stpaul.model import (APPROVALS_DIR, CONTENT_DIR, DATA_ROOT, DIST_DIR,
                           PAGE_APPROVALS_DIR, PAGES_DIR, REPO_ROOT, STANDARDS_DIR)
-from stpaul.render.site import (REGISTER_SW, STYLESHEET, STYLESHEET_URL, render_manifest,
+from stpaul.render.site import (PODCAST_FILE, REGISTER_SW, STYLESHEET, STYLESHEET_URL, render_manifest,
                                render_navigation, render_page, render_service_worker)
 
 DEFAULT_OUT = DATA_ROOT / "dist-site"
@@ -83,6 +83,7 @@ CONTENT_TYPES = {
     ".webp": "image/webp",
     ".svg": "image/svg+xml",
     ".woff2": "font/woff2",
+    ".m4a": "audio/mp4",
 }
 
 
@@ -306,6 +307,9 @@ def stage(cands: list[dict], out: Path, pages: list[dict] = ()) -> list[dict]:
         dest.mkdir(parents=True, exist_ok=True)
 
         shutil.copy2(c["site_dir"] / "index.html", dest / "index.html")
+
+        if (c["site_dir"] / PODCAST_FILE).is_file():
+            shutil.copy2(c["site_dir"] / PODCAST_FILE, dest / PODCAST_FILE)
 
         pieces_src = c["site_dir"] / "pieces"
         if pieces_src.is_dir():

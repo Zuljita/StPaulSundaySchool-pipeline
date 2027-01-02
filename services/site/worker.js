@@ -65,6 +65,7 @@ const CSP = [
   "style-src 'self' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
   "img-src 'self' data:",
+  "media-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
@@ -116,6 +117,72 @@ function keyFor(pathname) {
   return /\.[A-Za-z0-9]+$/.test(parts[parts.length - 1]) ? key : `${key}/${INDEX}`;
 }
 
+/**
+ * Read a Range header against an object of `size` bytes.
+ *
+ * Returns { offset, length } for one satisfiable range, "unsatisfiable"
+ * for one that starts past the end, and null for anything else. Null
+ * means send the whole file, which is always a correct answer to a Range.
+ */
+function byteRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec((header || "").trim());
+  if (!m || (m[1] === "" && m[2] === "")) return null;
+
+  if (m[1] === "") {                   // the last n bytes
+    const length = Math.min(Number(m[2]), size);
+    return length > 0 ? { offset: size - length, length } : "unsatisfiable";
+  }
+  const offset = Number(m[1]);
+  const last = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
+  if (m[2] !== "" && Number(m[2]) < offset) return null;
+  if (offset >= size) return "unsatisfiable";
+  return { offset, length: last - offset + 1 };
+}
+
+/**
+ * Part of a recording, or null when the whole of it is the answer.
+ *
+ * Only recordings are served in parts. An iPhone will not play audio from
+ * a server that cannot do it, and nobody can skip ahead without it. Every
+ * other object is a page or a one-piece handout and is sent whole.
+ */
+async function partOf(request, bucket, key) {
+  if (request.method !== "GET" || !request.headers.has("Range")) return null;
+
+  const head = await bucket.head(key);
+  if (head === null) return null;
+
+  // If-Range: a phone holding part of an older recording must be sent the
+  // new one whole, never the end of one joined to the start of another.
+  const ifRange = request.headers.get("If-Range");
+  if (ifRange !== null && ifRange !== head.httpEtag) return null;
+
+  const range = byteRange(request.headers.get("Range"), head.size);
+  if (range === null) return null;
+
+  const headers = new Headers();
+  head.writeHttpMetadata(headers);
+  headers.set("ETag", head.httpEtag);
+  headers.set("Cache-Control", cacheControl(key));
+  headers.set("Accept-Ranges", "bytes");
+  securityHeaders(headers);
+
+  if (range === "unsatisfiable") {
+    headers.set("Content-Range", `bytes */${head.size}`);
+    return new Response(null, { status: 416, headers });
+  }
+
+  const obj = await bucket.get(key, { range });
+  if (obj === null) return null;
+  // Replaced between the two reads: send the new one whole.
+  if (obj.httpEtag !== head.httpEtag) return null;
+
+  const end = range.offset + range.length - 1;
+  headers.set("Content-Range", `bytes ${range.offset}-${end}/${head.size}`);
+  headers.set("Content-Length", String(range.length));
+  return new Response(obj.body, { status: 206, headers });
+}
+
 async function notFound(bucket) {
   // The front page doubles as the 404 body: a reader who mistypes a
   // Sunday should land on the list of Sundays, not on a dead end.
@@ -146,11 +213,14 @@ export default {
       });
     }
 
+    const audio = key.endsWith(".m4a");
+    if (audio) {
+      const part = await partOf(request, env.SITE, key);
+      if (part !== null) return part;
+    }
+
     // onlyIf lets R2 answer a conditional request itself, so an unchanged
-    // page costs a 304 and no body. Range is deliberately not handled:
-    // every object here is a page of HTML or a one-piece handout, none of
-    // them large enough to be worth a partial-content path that would have
-    // to be right about 206, 416 and Content-Range to be worth having.
+    // page costs a 304 and no body.
     const obj = await env.SITE.get(key, { onlyIf: request.headers });
 
     if (obj === null) return notFound(env.SITE);
@@ -159,6 +229,7 @@ export default {
     obj.writeHttpMetadata(headers);
     headers.set("ETag", obj.httpEtag);
     headers.set("Cache-Control", cacheControl(key));
+    if (audio) headers.set("Accept-Ranges", "bytes");
     securityHeaders(headers);
 
     // R2 returns an object with no body when the caller's If-None-Match

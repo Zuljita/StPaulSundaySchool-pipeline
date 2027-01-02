@@ -1040,6 +1040,119 @@ class WorkerKeyTestCase(unittest.TestCase):
                         f"a traversal produced a key: {got}")
 
 
+class WorkerRangeTestCase(unittest.TestCase):
+    """A recording is served in parts, and is the only thing that is."""
+
+    def setUp(self):
+        if shutil.which("node") is None:
+            self.skipTest("node is not available")
+
+    def ask(self, *requests):
+        """Run the real Worker over a ten-byte object in a stand-in bucket."""
+        script = f"""
+        import {{ readFileSync }} from 'node:fs';
+        const src = readFileSync({json.dumps(str(WORKER))}, 'utf8');
+        const mod = await import('data:text/javascript;base64,' +
+          Buffer.from(src).toString('base64'));
+        const bytes = '0123456789';
+        const has = (k) => ['s/podcast.m4a', 's/a.pdf'].includes(k);
+        const meta = {{ size: 10, httpEtag: '"v2"',
+          writeHttpMetadata: (h) => h.set('Content-Type', 'audio/mp4') }};
+        const SITE = {{
+          head: async (k) => has(k) ? meta : null,
+          get: async (k, o = {{}}) => !has(k) ? null : {{ ...meta, body: o.range
+            ? bytes.slice(o.range.offset, o.range.offset + o.range.length) : bytes }},
+        }};
+        const out = [];
+        for (const [path, method, headers] of {json.dumps(requests)}) {{
+          const r = await mod.default.fetch(
+            new Request('https://x.test' + path, {{ method, headers }}), {{ SITE }});
+          out.push([r.status, await r.text(), r.headers.get('Content-Range'),
+                    r.headers.get('Accept-Ranges'), r.headers.get('Content-Security-Policy')]);
+        }}
+        process.stdout.write(JSON.stringify(out));
+        """
+        res = subprocess.run(["node", "--input-type=module", "-e", script],
+                             capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        return json.loads(res.stdout)
+
+    def ranges(self, *values, path="/s/podcast.m4a", method="GET", **extra):
+        return [r[:3] for r in self.ask(*([path, method, {"Range": v, **extra}] for v in values))]
+
+    def test_a_phone_gets_the_part_it_asked_for(self):
+        self.assertEqual(self.ranges("bytes=0-1", "bytes=4-", "bytes=-3", "bytes=8-99"), [
+            [206, "01", "bytes 0-1/10"],
+            [206, "456789", "bytes 4-9/10"],
+            [206, "789", "bytes 7-9/10"],
+            [206, "89", "bytes 8-9/10"],
+        ])
+
+    def test_a_range_past_the_end_is_refused_and_says_the_size(self):
+        self.assertEqual(self.ranges("bytes=10-", "bytes=-0"),
+                         [[416, "", "bytes */10"]] * 2)
+
+    def test_a_range_it_cannot_read_gets_the_whole_recording(self):
+        self.assertEqual(self.ranges("bytes=0-1,4-5", "bytes=5-2", "bytes=-", "lines=1-2"),
+                         [[200, "0123456789", None]] * 4)
+
+    def test_a_replaced_recording_is_never_joined_to_the_old_one(self):
+        self.assertEqual(self.ranges("bytes=4-", **{"If-Range": '"v1"'}),
+                         [[200, "0123456789", None]])
+        self.assertEqual(self.ranges("bytes=4-", **{"If-Range": '"v2"'}),
+                         [[206, "456789", "bytes 4-9/10"]])
+
+    def test_nothing_else_is_served_in_parts(self):
+        self.assertEqual(self.ranges("bytes=0-1", path="/s/a.pdf"), [[200, "0123456789", None]])
+        self.assertEqual(self.ranges("bytes=0-1", method="HEAD"), [[200, "", None]])
+        self.assertEqual(self.ranges("bytes=0-1", path="/none/podcast.m4a")[0][0], 404)
+
+    def test_the_page_may_play_a_recording_from_here_and_only_here(self):
+        [whole] = self.ask(["/s/podcast.m4a", "GET", {}])
+        self.assertEqual(whole[3], "bytes")
+        self.assertIn("media-src 'self';", whole[4])
+
+
+class PodcastTestCase(unittest.TestCase):
+    """The recording is offered when there is one, and never otherwise."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="stpaul-podcast-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.content, self.digest = build_lesson(self.tmp)
+        self.lesson = load_lesson(SLUG, content_dir=self.content)
+        self.recording = self.tmp / f"{SLUG}.m4a"
+
+    def write(self):
+        site.write(self.lesson, self.tmp / "dist", self.digest, recording=self.recording)
+        d = self.tmp / "dist" / "site"
+        return d, (d / "index.html").read_text(encoding="utf-8")
+
+    def test_the_lesson_page_plays_the_recording_that_travels_with_it(self):
+        self.recording.write_bytes(b"invented sound")
+        d, html = self.write()
+        self.assertEqual((d / "podcast.m4a").read_bytes(), b"invented sound")
+        self.assertIn(f'src="/{SLUG}/podcast.m4a"', html)
+        self.assertIn("<audio controls", html)
+        self.assertNotIn("autoplay", html)
+        self.assertIn('href="#podcast"', html)
+        self.assertIn('id="podcast"', html)
+        self.assertLess(html.index("What They Heard"), html.index('id="podcast"'),
+                        "the page opens on the Family Take-Home")
+
+    def test_a_sunday_without_one_offers_nothing(self):
+        self.recording.write_bytes(b"invented sound")
+        self.write()
+        self.recording.unlink()
+        d, html = self.write()
+        self.assertFalse((d / "podcast.m4a").exists())
+        self.assertNotIn("<audio", html)
+        self.assertNotIn("#podcast", html)
+
+    def test_a_phone_does_not_keep_every_recording(self):
+        self.assertIn("zip|m4a", site.render_service_worker("v", ["/"]))
+
+
 class PublishGateTestCase(unittest.TestCase):
     """Publishing re-asks the two questions the build already asked.
 
@@ -1135,6 +1248,7 @@ class PublishGateTestCase(unittest.TestCase):
         from unittest.mock import patch
         self.build()
         self.approve()
+        (self.dist / SLUG / 'site' / 'podcast.m4a').write_bytes(b'invented sound')
         assets = self.dist / SLUG / 'handouts' / '_print' / 'assets' / 'fonts'
         assets.mkdir(parents=True)
         (assets / 'test.woff2').write_bytes(b'invented font bytes')
@@ -1143,7 +1257,10 @@ class PublishGateTestCase(unittest.TestCase):
             rows = self.publish_site.stage([self.candidate()], out)
         key = f'handouts/{SLUG}/_print/assets/fonts/test.woff2'
         self.assertEqual((out / key).read_bytes(), b'invented font bytes')
-        self.assertEqual(next(r['content_type'] for r in rows if r['key'] == key), 'font/woff2')
+        types = {r['key']: r['content_type'] for r in rows}
+        self.assertEqual(types[key], 'font/woff2')
+        self.assertEqual(types[f'{SLUG}/podcast.m4a'], 'audio/mp4')
+        self.assertNotIn('podcast.m4a', (out / 'sw.js').read_text(encoding='utf-8'))
 
     def test_malformed_build_record_is_an_error_not_an_empty_site(self):
         from unittest.mock import patch
